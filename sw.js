@@ -6,7 +6,7 @@
 // Al publicar una versión nueva hay que subir el número de VERSION: eso borra
 // los cachés viejos y fuerza a los clientes a tomar los recursos nuevos.
 
-const VERSION = 'pd-v8';
+const VERSION = 'pd-v10';
 const CACHE_APP = `${VERSION}-app`;
 const CACHE_VENDOR = `${VERSION}-vendor`;
 

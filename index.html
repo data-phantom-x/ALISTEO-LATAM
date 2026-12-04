@@ -2273,10 +2273,12 @@
     <div class="modal-content" style="max-width: 320px;">
         <div class="modal-header">🖨️ IMPRIMIR</div>
         <div style="margin: 14px 0 18px; font-size: 12px; font-weight: bold; color: var(--primary); text-align: center;">¿EN CUÁNTAS PÁGINAS?</div>
+        <div id="print-mobile-note" class="team-note" style="display:none; margin:0 0 12px; text-align:center;">EN EL CELULAR SE ABRIRÁ UNA HOJA NUEVA. ALLÍ PODRÁS IMPRIMIR O GUARDAR COMO PDF.</div>
         <div class="modal-footer" style="border:none; padding-top:0; gap:8px;">
             <button class="btn-outline btn-modal-action" onclick="cerrarDialogoImpresion()">CANCELAR</button>
             <button class="btn-leader btn-modal-action" onclick="confirmarImpresion(1)">1 PÁGINA</button>
             <button class="btn-leader btn-modal-action" onclick="confirmarImpresion(2)">2 PÁGINAS</button>
+            <a id="print-mobile-fallback" class="btn-leader btn-modal-action" href="#" target="_blank" rel="noopener" onclick="cerrarDialogoImpresion()" style="display:none; text-decoration:none;">ABRIR HOJA PARA IMPRIMIR / PDF</a>
         </div>
     </div>
 </div>
@@ -2334,13 +2336,13 @@
   <div class="modal-content" style="max-width: 420px;">
     <div class="modal-header">🔐 CONFIGURAR TU BP</div>
     <div style="font-size: 11px; color: var(--text-soft); margin-bottom: 16px; line-height: 1.5; text-align: center;">
-      Es la primera vez que accedes o tu perfil no tiene BP. Ingresa tu código BP (Personal Badge) para identificarte en las tareas.
+      Es la primera vez que accedes o tu perfil no tiene BP. Ingresa tu código BP (Personal Badge). Es obligatorio para todos los usuarios y te identifica en la plataforma.
     </div>
     <input type="text" id="bp-setup-input" autocomplete="off" placeholder="INGRESA TU BP" maxlength="20" style="text-transform: uppercase; font-size: 14px; letter-spacing: 1px;" oninput="this.value = this.value.toUpperCase(); validarBpSetup()">
     <input type="text" id="bp-setup-confirm" autocomplete="off" placeholder="CONFIRMA TU BP" maxlength="20" style="text-transform: uppercase; font-size: 14px; letter-spacing: 1px; margin-top: 10px;" oninput="this.value = this.value.toUpperCase(); validarBpSetup()">
     <div id="bp-setup-error" style="color: var(--danger); font-size: 10px; font-weight: 700; min-height: 14px; margin-top: 8px; text-align: center;"></div>
     <div class="modal-footer">
-      <button class="btn-outline btn-modal-action" onclick="closeBpSetupModal()">CANCELAR</button>
+      <button class="btn-outline btn-modal-action" onclick="closeBpSetupModal(); logoutFull()">CANCELAR Y SALIR</button>
       <button class="btn-leader btn-modal-action" id="bp-setup-save-btn" onclick="saveBpSetup()" disabled>GUARDAR Y ENTRAR</button>
     </div>
   </div>
@@ -2744,7 +2746,7 @@
 
         <div id="admin-tab-usuarios" class="admin-tab-content active">
             <div class="admin-search-row">
-                <input type="text" id="admin-search" class="admin-search" placeholder="🔍 BUSCAR USUARIO O NOMBRE..." autocomplete="off" oninput="refreshAdminList()">
+                <input type="text" id="admin-search" class="admin-search" placeholder="🔍 BUSCAR USUARIO, NOMBRE O BP..." autocomplete="off" oninput="refreshAdminList()">
                 <button class="team-btn" id="admin-filtro-equipo" onclick="adminAlternarFiltroEquipo()" title="MOSTRAR SOLO LOS USUARIOS DE ESTE EQUIPO" style="display:none;">SOLO ESTE EQUIPO</button>
             </div>
             <div id="admin-list" class="admin-user-list"></div>
@@ -2755,9 +2757,9 @@
                 <div class="admin-card-title">AGREGAR / EDITAR USUARIO</div>
                 <input type="text" id="admin-realname" class="admin-field" list="admin-sugerencias-nombre" placeholder="NOMBRE · EJ: JUAN PEREZ" autocomplete="off" oninput="adminSugerir('nombre')" onchange="adminCompletar('nombre')" onkeypress="if(event.key === 'Enter') adminAddUser()">
                 <input type="text" id="admin-name" class="admin-field" list="admin-sugerencias" placeholder="EMAIL · EJ: juan.perez@latam.cl" autocomplete="off" oninput="adminSugerir('email')" onchange="adminCompletar('email')" onkeypress="if(event.key === 'Enter') adminAddUser()">
-                <!-- NUEVO: Campo BP (solo para tech/tl) -->
-                <input type="text" id="admin-bp-input" class="admin-field" placeholder="BP (EJ: BP123456)" maxlength="20" autocomplete="off" style="text-transform: uppercase; display: none;" oninput="this.value = this.value.toUpperCase()">
-                <div class="team-note" id="admin-bp-nota" style="font-size: 9px; display: none;"></div>
+                <!-- BP obligatorio para todos los roles -->
+                <input type="text" id="admin-bp-input" class="admin-field" placeholder="BP (PERSONAL BADGE · EJ: BP123456)" maxlength="20" autocomplete="off" style="text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
+                <div class="team-note" id="admin-bp-nota" style="font-size: 9px; color: var(--danger);">OBLIGATORIO PARA TODOS LOS USUARIOS</div>
                 <datalist id="admin-sugerencias"></datalist>
                 <datalist id="admin-sugerencias-nombre"></datalist>
                 <div class="team-note" id="admin-sugerencia-nota"></div>
@@ -2847,10 +2849,10 @@
                 <div class="admin-card-title">TL/SUPER PUEDEN CAMBIAR ESTADOS SIN ASIGNAR BP <span style="font-weight:400;opacity:.7">· SOLO SUPER ADMIN</span></div>
                 <div class="team-note admin-manto-note" id="admin-tl-super-estados-nota">
                     <strong>NORMAL (DESACTIVADO):</strong> Solo los técnicos con BP asignado en la tarea pueden cambiar estados/alertas.
-                    TL, Planner y Super NO pueden cambiar estados de tareas donde no tienen su BP asignado.
+                    TL y Super NO pueden cambiar estados de tareas donde no tienen su BP asignado. Planner solo programa: nunca cambia estados.
                 </div>
                 <div class="team-note" style="margin-top: 8px;">
-                    <strong>ACTIVADO:</strong> TL, Planner y Super pueden cambiar estados/alertas en CUALQUIER tarea de su equipo,
+                    <strong>ACTIVADO:</strong> TL y Super pueden cambiar estados/alertas en CUALQUIER tarea de su equipo,
                     aunque no tengan su BP asignado. Útil para gestión y supervisión.
                 </div>
                 <button type="button" class="admin-rol-btn admin-manto-btn" id="admin-tl-super-estados-btn" onclick="adminAlternarTlSuperEstados()">⚙️ ACTIVAR MODO SUPERVISIÓN</button>
@@ -2875,6 +2877,15 @@
                 </div>
             </div>
 
+            <div id="user-modal-bp-container" class="admin-card">
+                <div class="admin-card-title">BP (PERSONAL BADGE)</div>
+                <div class="user-modal-fila">
+                    <input type="text" id="user-modal-bp" class="admin-field" placeholder="EJ: BP123456" maxlength="20" autocomplete="off" style="text-transform: uppercase;" oninput="this.value = this.value.toUpperCase(); userModalEscribeBp()" onkeypress="if(event.key === 'Enter') userModalGuardarBp()">
+                    <button class="btn-leader btn-modal-action" id="user-modal-guardar-bp" onclick="userModalGuardarBp()">GUARDAR</button>
+                </div>
+                <div class="team-note" id="user-modal-bp-nota"></div>
+            </div>
+
             <div class="admin-card">
                 <div class="admin-card-title">EMAIL DE LA CUENTA</div>
                 <div class="user-modal-fila">
@@ -2888,16 +2899,6 @@
                 <div class="admin-card-title">ROL FUNCIONAL</div>
                 <div class="admin-role-grid" id="user-modal-roles"></div>
                 <div class="team-note" id="user-modal-roles-nota">SUPER / PLANNER tienen alcance global. TL / TÉCNICO / USUARIO requieren seleccionar equipos.</div>
-
-                <!-- Contenedor fijo para BP (se muestra/oculta según rol) -->
-                <div id="user-modal-bp-container" class="admin-card" style="margin-top: 8px; display: none;">
-                    <div class="admin-card-title">BP (CÓDIGO DE TÉCNICO)</div>
-                    <div class="user-modal-fila">
-                        <input type="text" id="user-modal-bp" class="admin-field" placeholder="EJ: BP123456" maxlength="20" autocomplete="off" style="text-transform: uppercase;" oninput="this.value = this.value.toUpperCase(); userModalEscribeBp()">
-                        <button class="btn-leader btn-modal-action" onclick="userModalGuardarBp()">GUARDAR</button>
-                    </div>
-                    <div class="team-note" style="color: var(--danger);">OBLIGATORIO PARA ROL TÉCNICO / TL</div>
-                </div>
 
                 <label class="admin-role-option" style="margin-top:8px; justify-content:center; padding:4px 8px;" id="user-modal-admin-wrap" title="Puede administrar usuarios y equipos. Con SUPER/PLANNER es admin global; con otros roles es admin solo de los equipos seleccionados.">
                     <input type="checkbox" id="user-modal-admin" onchange="userModalAlternarAdmin()"> ADMIN
@@ -3097,7 +3098,8 @@
     const configTlSuperEstadosRef = ref(db, 'mantenimiento/alisteo/config/tl_super_pueden_cambiar_estados');
     const libreriaTecnicosRef = ref(db, 'mantenimiento/alisteo/libreria_tecnicos');
 
-    // Configuración: ¿TL/Super/Planner pueden cambiar estados sin BP asignado?
+    // Configuración: ¿TL/Super pueden cambiar estados sin BP asignado?
+    // Planner conserva su rol de programación y nunca completa tareas.
     let tlSuperPuedenCambiarEstados = false;
 
     // La identidad es SIEMPRE el correo completo. Se aceptan también el alias sin
@@ -4042,7 +4044,10 @@
         try {
             const key = claveNodoDe(user);
             if (!key || !team) return Promise.resolve();
-            const esTl = puede(user, 'liderar', team);
+            // Debe ser TL de ESTE equipo. puede() también reconoce el alcance
+            // global de SUPER y eso crearía índices TL que no corresponden.
+            const rec = usuariosDB[userKeyFor(user)] || {};
+            const esTl = !!(rec.roles && rec.roles[team] && rec.roles[team].tl === true);
             const ruta = 'mantenimiento/alisteo/tls/' + key + '/' + sanitizeTeamId(team);
             const p = esTl ? set(ref(db, ruta), true) : remove(ref(db, ruta));
             if (p && typeof p.catch === 'function') {
@@ -4104,12 +4109,12 @@
             .then(() => {
                 paso = 'indices';
                 aplicarRolesLocal(user, team, rolRecData);
-                const r = rolRecData || {};
                 const promesasIndices = [];
-                // Solo admins si ES admin en ese equipo
-                if (r.admin === true) promesasIndices.push(sincronizarIndiceAdmins(user, team));
-                // Solo tls si ES TL en ese equipo
-                if (r.tl === true) promesasIndices.push(sincronizarIndiceTls(user, team));
+                // Hay que sincronizar tanto altas como bajas: si solo se escribiera
+                // el índice cuando el nuevo rol está activo, quitar TL/ADMIN dejaría
+                // permisos antiguos concedidos en Firebase.
+                promesasIndices.push(sincronizarIndiceAdmins(user, team));
+                promesasIndices.push(sincronizarIndiceTls(user, team));
                 // Globales: se manejan en guardarRolGlobal, no aquí
                 return Promise.all(promesasIndices);
             })
@@ -4128,13 +4133,12 @@
                 // Sin esto solo sale PERMISSION_DENIED y no se sabe dónde.
                 console.error('FIREBASE WRITE ERROR [paso=' + paso + '] ' + rutaRoles, e);
                 if (previo) aplicarRolesLocal(user, team, previo);
-                // Solo sincronizar índices que correspondan al usuario/equipo REAL
-                const r = recLocalDe(claveNodoDe(user)).roles?.[team] || {};
-                const promesasIndices = [];
-                // Solo admins si ES admin en ese equipo
-                if (r.admin === true) promesasIndices.push(sincronizarIndiceAdmins(user, team));
-                // Solo tls si ES TL en ese equipo
-                if (r.tl === true) promesasIndices.push(sincronizarIndiceTls(user, team));
+                // Restaurar también los índices: tanto si el rol vuelve a quedar
+                // activo como si debe quedar removido.
+                const promesasIndices = [
+                    sincronizarIndiceAdmins(user, team),
+                    sincronizarIndiceTls(user, team)
+                ];
                 // Globales solo si tiene esos roles globales
                 if (adminGlobalDe(user)) promesasIndices.push(sincronizarIndiceGlobalAdmins(user));
                 if (esSupervisor(user)) promesasIndices.push(sincronizarIndiceSupervisors(user));
@@ -4495,7 +4499,7 @@
             configGruposPorEquipo = snapshot.val() || {};
             renderGruposPorEquipoPanel();
         }, (e) => console.warn('config grupos_por_equipo:', e.code)));
-        // Configuración: TL/Super/Planner pueden cambiar estados sin BP asignado
+        // Configuración: TL/Super pueden cambiar estados sin BP asignado
         rolesUnsubs.push(onValue(configTlSuperEstadosRef, (snapshot) => {
             tlSuperPuedenCambiarEstados = snapshot.val() === true;
             updateMantenimientoUI(); // actualiza el botón en la pestaña
@@ -5513,11 +5517,11 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
             const g = googleUser();
             if (g && !uidLinked) { linkUid(g, u).then(() => { uidLinked = true; }).catch(() => {}); }
             
-            // NUEVO: Verificar si el usuario (tech/tl) tiene BP en su perfil
+            // Todos los roles necesitan BP. El super admin de Firebase puede no
+            // tener ficha operativa en usuarios y no debe quedar bloqueado por eso.
             const userRec = usuariosDB[userKeyFor(u)];
-            const userBp = userRec && userRec.bp ? userRec.bp.trim() : '';
-            const rolActual = rolGlobalDe(u) || rolDeUsuario(u, currentTeam);
-            const necesitaBp = (rolActual === 'tech' || rolActual === 'tl') && !userBp;
+            const userBp = normalizeBp(userRec && userRec.bp);
+            const necesitaBp = !isSuperAdmin(u) && !userBp;
             
             if (necesitaBp) {
                 limpiarPantallaMantenimiento();
@@ -5527,7 +5531,10 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
                 setTimeout(() => document.getElementById('bp-setup-input').focus(), 100);
                 return; // NO continuar con attachData() hasta que guarde BP
             }
-            
+
+            // Si otro admin completó el BP mientras esta ventana estaba abierta,
+            // continuar y cerrar el registro sin pedirlo una segunda vez.
+            closeBpSetupModal();
             limpiarPantallaMantenimiento();
             overlay.style.display = 'none';
             attachData();
@@ -5554,6 +5561,7 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
         }
 
         // Sin sesión válida → pantalla de acceso con Google
+        closeBpSetupModal();
         limpiarPantallaMantenimiento();
         detachData();
         deactivateLeaderUI();
@@ -5916,8 +5924,8 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
         }
         if (nota2) {
             nota2.innerHTML = tlSuperPuedenCambiarEstados
-                ? '<strong>ACTIVADO (MODO SUPERVISIÓN):</strong> TL, Planner y Super pueden cambiar estados/alertas en CUALQUIER tarea de su equipo, aunque no tengan su BP asignado.'
-                : '<strong>NORMAL (DESACTIVADO):</strong> Solo los técnicos con BP asignado en la tarea pueden cambiar estados/alertas. TL, Planner y Super NO pueden cambiar estados de tareas donde no tienen su BP asignado.';
+                ? '<strong>ACTIVADO (MODO SUPERVISIÓN):</strong> TL y Super pueden cambiar estados/alertas en CUALQUIER tarea de su equipo, aunque no tengan su BP asignado. Planner solo programa.'
+                : '<strong>NORMAL (DESACTIVADO):</strong> Solo los técnicos con BP asignado en la tarea pueden cambiar estados/alertas. TL y Super NO pueden cambiar estados donde no tienen su BP asignado; Planner solo programa.';
             nota2.style.color = tlSuperPuedenCambiarEstados ? 'var(--success)' : 'var(--comment)';
         }
     }
@@ -5978,7 +5986,8 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
         showConfirm(
             activar
                 ? '⚠️ SE ACTIVARÁ EL MODO SUPERVISIÓN\n\n' +
-                  'TL, Planner y Super podrán cambiar estados/alertas en CUALQUIER tarea de su equipo,\n' +
+                  'TL y Super podrán cambiar estados/alertas en CUALQUIER tarea de su equipo,\n' +
+                  'Planner conserva su rol de programación y NO podrá completar tareas.\n\n' +
                   'aunque NO tengan su BP asignado en esa tarea.\n\n' +
                   'Esto es útil para gestión y supervisión, pero reduce el control individual.\n\n' +
                   '¿ACTIVAR MODO SUPERVISIÓN?'
@@ -6298,7 +6307,8 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
                 return {
                     key: k,
                     email: String(rec.email || k).trim() || k,
-                    nombre: String(rec.nombre || '').trim()
+                    nombre: String(rec.nombre || '').trim(),
+                    bp: normalizeBp(rec.bp)
                 };
             })
             .filter(u => u.email)
@@ -6346,6 +6356,7 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
     // poder borrarlo si despues se rompe el email. Se compara con lo que hay ahora: si
     // el admin escribio otra cosa, ese nombre es suyo y no se toca.
     let nombreAutocompletado = null;
+    let bpAutocompletado = null;
     // Con el email de una cuenta existente, el nombre se escribe solo y se bloquea: si se
     // pudiera cambiar, se guardaria un nombre que no es el de esa persona y quedaria
     // conflictivo con el resto de la base. Para corregirlo, el lapiz de la lista.
@@ -6373,6 +6384,7 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
     function adminSugerir(origen) {
         const inpNombre = document.getElementById('admin-realname');
         const inpEmail = document.getElementById('admin-name');
+        const inpBp = document.getElementById('admin-bp-input');
         const nota = document.getElementById('admin-sugerencia-nota');
         if (!inpNombre || !inpEmail || !nota) return;
         // El email se mira SIEMPRE, se este escribiendo en el campo que se este: es el
@@ -6381,6 +6393,12 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
         const hit = buscarPorEmail(inpEmail.value);
         if (hit) {
             if (hit.nombre) { inpNombre.value = hit.nombre; nombreAutocompletado = hit.nombre; }
+            if (inpBp) {
+                const actualBp = normalizeBp(inpBp.value);
+                const eraAutomatico = bpAutocompletado !== null && actualBp === normalizeBp(bpAutocompletado);
+                if (!actualBp || eraAutomatico) inpBp.value = hit.bp || '';
+                bpAutocompletado = hit.bp || null;
+            }
             // una cuenta que todavia no tiene nombre guardado deja el campo editable: es
             // la unica oportunidad de completarlo, y bloquearlo dejaria a la persona sin
             // nombre en la base
@@ -6400,6 +6418,10 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
             inpNombre.value = '';
         }
         nombreAutocompletado = null;
+        if (inpBp && bpAutocompletado !== null && normalizeBp(inpBp.value) === normalizeBp(bpAutocompletado)) {
+            inpBp.value = '';
+        }
+        bpAutocompletado = null;
         adminBloquearNombre(false);
         inpEmail.classList.remove('admin-existente');
         const emailV = normalizeEmail(inpEmail.value);
@@ -6624,9 +6646,10 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
         for (const user of lista) {
             if (!user) continue;
             const nombreReal = String(nombreDe(user, team) || '').trim();
-            if (q && !user.toLowerCase().includes(q) && !nombreReal.toLowerCase().includes(q)) continue;
-            // Rol funcional (uno solo, puede ser global) + el flag admin
             const recU = usuariosDB[user] || {};
+            const bpUsuario = normalizeBp(recU.bp);
+            if (q && !user.toLowerCase().includes(q) && !nombreReal.toLowerCase().includes(q) && !bpUsuario.toLowerCase().includes(q)) continue;
+            // Rol funcional (uno solo, puede ser global) + el flag admin
             const rg = recU.rolGlobal;
             const rol = rg ? rg : rolDeUsuario(user, team);
             const esAdmin = rg ? !!recU.adminGlobal : (rol !== null && rolDe(user, ROLES_ADMIN.id, team));
@@ -6650,6 +6673,7 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
             const rolesEnOtrosEquipos = Math.max(0, todosRoles.length - (enEquipo ? 1 : 0));
             // Se ven de un vistazo; para cambiarlos está el lápiz (modal propio)
             const userBadge = esAdmin ? '<span class="admin-role-badge admin">ADMIN</span>' : '';
+            const bpBadge = bpUsuario ? '' : '<span class="admin-role-badge" style="background:var(--danger)" title="ESTE USUARIO DEBE REGISTRAR SU BP">SIN BP</span>';
             const fuera = (enEquipo || !superAdmin) ? '' : '<span class="admin-role-badge" title="NO ESTÁ EN ESTE EQUIPO" style="opacity:.6">FUERA</span>';
             const extraRolesBadge = rolesEnOtrosEquipos > 0
                 ? `<span class="admin-role-badge" style="background:var(--comment);opacity:.85" title="${escapeAttr(todosRoles.join('  |  '))}">+${rolesEnOtrosEquipos}</span>`
@@ -6663,6 +6687,7 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
                         ${nombreReal ? `<span class="admin-realname">${escapeHtml(nombreReal)}</span>` : ''}
                     </div>
                     ${userBadge}
+                    ${bpBadge}
                     ${fuera}
                     ${extraRolesBadge}
                     ${glance}
@@ -6693,15 +6718,14 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
         if (!esGlobal && !document.getElementById('admin-equipos-grid').hasChildNodes()) {
             renderAdminEquiposGrid();
         }
-        // NUEVO: Mostrar/ocultar campo BP según rol
+        // El BP no depende del rol: todos los usuarios deben tenerlo.
         const bpField = document.getElementById('admin-bp-input');
         const bpNota = document.getElementById('admin-bp-nota');
-        const esTechTl = rol === 'tech' || rol === 'tl';
-        if (bpField) bpField.style.display = esTechTl ? '' : 'none';
+        if (bpField) bpField.style.display = '';
         if (bpNota) {
-            bpNota.style.display = esTechTl ? '' : 'none';
-            bpNota.textContent = esTechTl ? 'OBLIGATORIO PARA TÉCNICO / TL' : '';
-            bpNota.style.color = esTechTl ? 'var(--danger)' : '';
+            bpNota.style.display = '';
+            bpNota.textContent = 'OBLIGATORIO PARA TODOS LOS USUARIOS';
+            bpNota.style.color = 'var(--danger)';
         }
         // Los roles globales solo los puede otorgar un super admin o admin global.
         const puedeGlobal = isSuperAdmin(sessionUser()) || adminGlobalDe(sessionUser());
@@ -6750,12 +6774,14 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
         const esGlobal = ROLES_GLOBALES.indexOf(rol) > -1;
         const nombre = (document.getElementById('admin-realname').value || '').trim() || name.split('@')[0];
 
-        // NUEVO: Validar BP si el rol es tech o tl
+        // BP obligatorio para todos los roles, con la misma validación del primer ingreso.
         const bpInput = document.getElementById('admin-bp-input');
-        const bpValue = bpInput ? bpInput.value.trim().toUpperCase() : '';
-        const esTechTl = rol === 'tech' || rol === 'tl';
-        if (esTechTl && !bpValue) {
-            return showConfirm("EL ROL TÉCNICO/TL REQUIERE INGRESAR EL BP.", null);
+        const bpValue = normalizeBp(bpInput ? bpInput.value : '');
+        if (!bpValue) {
+            return showConfirm("INGRESA EL BP DEL USUARIO. ES OBLIGATORIO PARA TODOS LOS ROLES.", null);
+        }
+        if (bpValue.length < 3) {
+            return showConfirm("EL BP DEBE TENER AL MENOS 3 CARACTERES.", null);
         }
 
         // Validar permisos para alcance global
@@ -6764,21 +6790,11 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
             return showToast('⚠️ NO PUEDES OTORGAR ROLES CON ALCANCE GLOBAL');
         }
 
-        let promesa;
-        if (esGlobal) {
-            promesa = guardarRolGlobal(key, rol, admin).then(ok => {
-                if (!ok) return false;
-                // Al pasar a rol global, limpiar roles por equipo antiguos para evitar
-                // permisos residuales inesperados.
-                const rec = usuariosDB[key];
-                if (rec && rec.roles) {
-                    const tareas = Object.keys(rec.roles).map(t => guardarRol(key, t, null, true, rec.roles[t]));
-                return Promise.all(tareas).then(r => r.every(x => x !== false));
-                }
-                return true;
-            });
-        } else {
-            const teams = adminEquiposSeleccionados();
+        // Validar TODO el formulario antes de crear una identidad: un aviso de
+        // formulario incompleto no debe dejar una ficha a medias en Firebase.
+        const teams = esGlobal ? [] : adminEquiposSeleccionados();
+        const recExistente = usuariosDB[key];
+        if (!esGlobal) {
             if (!teams.length) return showToast('⚠️ SELECCIONA AL MENOS UN EQUIPO');
             const noAutorizados = teams.filter(t => !puedoGestionarEquipo(t));
             if (noAutorizados.length) return showToast('⚠️ NO PUEDES GESTIONAR ' + noAutorizados.map(equipoNombre).join(', '));
@@ -6789,10 +6805,28 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
             if (noOtorgables.length) {
                 return showToast('⚠️ ' + noOtorgables.map(t => motivoRolNoOtorgable(t, rol, key)).join(' · '));
             }
-            const recExistente = usuariosDB[key];
             if (recExistente && recExistente.rolGlobal && !puedeGlobal) {
                 return showToast('⚠️ ESTE USUARIO TIENE UN ROL GLOBAL. NO PUEDES EDITARLO DESDE ACÁ.');
             }
+        }
+
+        let promesa;
+        // No iniciar ninguna escritura de roles todavía. Antes este bloque se
+        // ejecutaba al declararlo y competía con el guardado del email.
+        const guardarRoles = () => {
+        if (esGlobal) {
+            promesa = guardarRolGlobal(key, rol, admin).then(ok => {
+                if (!ok) return false;
+                // Al pasar a rol global, limpiar roles por equipo antiguos para evitar
+                // permisos residuales inesperados.
+                const rec = usuariosDB[userKeyFor(key)];
+                if (rec && rec.roles) {
+                    const tareas = Object.keys(rec.roles).map(t => guardarRol(key, t, null, true, rec.roles[t]));
+                return Promise.all(tareas).then(r => r.every(x => x !== false));
+                }
+                return true;
+            });
+        } else {
             const rolRec = rolesDeUnRol(rol, admin);
             const tareas = [];
             // Si el usuario tenía un rol global, hay que quitarlo para pasarlo a por equipo.
@@ -6802,6 +6836,8 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
             teams.forEach(t => tareas.push(guardarRol(key, t, rolRec, true)));
             promesa = Promise.all(tareas).then(res => res.every(Boolean));
         }
+        return promesa;
+        };
 
         // El correo ES la identidad de la persona. Por seguridad las reglas solo
         // dejan escribirlo mientras el usuario TODAVIA no tiene roles asignados,
@@ -6809,28 +6845,39 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
         // primero, rol despues. Al editar el rol de alguien que ya existe el
         // correo no se vuelve a tocar: de eso se encarga el super admin.
         const recPrevio = usuariosDB[key];
-        const esAlta = !(recPrevio && recPrevio.roles);
-        const correoDistinto = String((recPrevio && recPrevio.email) || '').toLowerCase() !== name.toLowerCase();
-        if (esAlta && correoDistinto) {
-            const identidad = Promise.all([
-                guardarEmailEnElMismoNodo(key, name),
-                guardarNombre(key, nombre),
-                // NUEVO: guardar BP si corresponde
-                (esTechTl && bpValue) 
-                    ? set(ref(db, 'mantenimiento/alisteo/usuarios/' + claveNodoDe(key) + '/bp'), bpValue)
-                    : Promise.resolve()
-            ]);
-            promesa = identidad.then(() => promesa);
+        const correoDistinto = normalizeEmail(recPrevio && recPrevio.email) !== name;
+        // Un alta nueva o una ficha incompleta necesita email ANTES de tocar roles.
+        // También se repara aquí una cuenta antigua que haya quedado sin correo.
+        const necesitaIdentidad = correoDistinto && (!recPrevio || !normalizeEmail(recPrevio.email));
+        if (necesitaIdentidad) {
+            // Secuencial a propósito: si el correo falla, no se crea un rol huérfano.
+            // Nombre y BP se guardan después; ninguna escritura de roles comienza antes.
+            promesa = guardarEmailEnElMismoNodo(key, name)
+                .then(() => guardarNombre(key, nombre))
+                .then(() => set(ref(db, 'mantenimiento/alisteo/usuarios/' + claveNodoDe(key) + '/bp'), bpValue))
+                .then(() => {
+                    const rec = usuariosDB[userKeyFor(key)];
+                    if (rec) rec.bp = bpValue;
+                })
+                .then(guardarRoles);
+        } else {
+            promesa = guardarRoles();
         }
+
+        // En una edición normal el BP también forma parte del guardado: no mostrar
+        // éxito mientras una escritura separada todavía puede fallar.
+        promesa = promesa.then(async ok => {
+            if (!ok) return false;
+            if (!necesitaIdentidad) {
+                await set(ref(db, 'mantenimiento/alisteo/usuarios/' + claveNodoDe(key) + '/bp'), bpValue);
+                const rec = usuariosDB[userKeyFor(key)];
+                if (rec) rec.bp = bpValue;
+            }
+            return true;
+        });
 
         promesa.then(ok => {
             if (!ok) return;
-            // NUEVO: Guardar BP si es tech/tl y no era alta nueva (usuario ya existía)
-            if (!esAlta && esTechTl && bpValue) {
-                const nodo = claveNodoDe(key);
-                set(ref(db, 'mantenimiento/alisteo/usuarios/' + nodo + '/bp'), bpValue)
-                    .catch(e => console.warn('No se pudo guardar BP:', e));
-            }
             guardarNombre(key, nombre).catch(e => showToast('⚠️ NO SE PUDO GUARDAR EL NOMBRE (' + (e.code || e.message) + ')'));
             document.getElementById('admin-name').value = '';
             document.getElementById('admin-realname').value = '';
@@ -6843,6 +6890,7 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
             });
             adminBloquearNombre(false);
             nombreAutocompletado = null;
+            bpAutocompletado = null;
             adminCambiaTipoRol();
             renderAdminEquiposGrid();
             refreshAdminList();
@@ -7028,6 +7076,7 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
         userModalUser = key;
         userModalNombre = null;
         userModalEmail = null;
+        userModalBp = null;
         userModalTeam = null;
         const modal = document.getElementById('user-modal');
         if (modal) modal.style.display = 'block';
@@ -7094,13 +7143,15 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
             btnGuardarEmail.title = inpEmail ? inpEmail.title : '';
         }
         const correoRoto = emailGuardado.indexOf('@') > -1 && emailGuardado.split('@')[1].indexOf('_') > -1;
+        const faltaCorreo = !normalizeEmail(emailGuardado);
         const notaEmail = document.getElementById('user-modal-email-nota');
         if (notaEmail) {
             notaEmail.textContent = propio ? 'NO PUEDES CAMBIAR TU PROPIO EMAIL.'
                 : !editableEmail && !isSuperAdmin(sessionUser()) ? 'SOLO EL SUPER ADMIN PUEDE CORREGIR ESTE CORREO.'
+                : faltaCorreo ? '⚠️ FALTA EL EMAIL. ESCRÍBELO Y GUÁRDALO PARA REPARAR ESTA CUENTA.'
                 : correoRoto ? '⚠️ ESTE CORREO ESTÁ MAL: TIENE "_" EN VEZ DE ".". ESCRÍBELO DE NUEVO Y GUÁRDALO.'
                 : '';
-            notaEmail.style.color = correoRoto ? 'var(--danger)' : 'var(--comment)';
+            notaEmail.style.color = (correoRoto || faltaCorreo) ? 'var(--danger)' : 'var(--comment)';
             notaEmail.style.display = notaEmail.textContent ? '' : 'none';
         }
 
@@ -7142,14 +7193,24 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
                 ? 'ESTE USUARIO ALCANZA TODOS LOS EQUIPOS. ELIGE UN ROL DE EQUIPO PARA DEJARLO SOLO EN ESE EQUIPO (SE LE QUITA EL ALCANCE GLOBAL).'
                 : 'SUPER / PLANNER tienen alcance global (todos los equipos). TL / TÉCNICO / USUARIO son de un solo equipo.';
         }
-        // Campo BP: mostrar/ocultar contenedor fijo según rol
+        // BP visible para todos los roles, inmediatamente debajo del nombre.
         const bpContainer = document.getElementById('user-modal-bp-container');
-        const esTechTl = rolActual === 'tech' || rolActual === 'tl';
-        if (bpContainer) bpContainer.style.display = esTechTl ? 'block' : 'none';
+        if (bpContainer) bpContainer.style.display = 'block';
+        const bpGuardado = normalizeBp(rec.bp);
+        const notaBp = document.getElementById('user-modal-bp-nota');
+        if (notaBp) {
+            notaBp.textContent = bpGuardado
+                ? 'BP REGISTRADO. PUEDES CORREGIRLO Y GUARDARLO.'
+                : '⚠️ FALTA EL BP. ES OBLIGATORIO PARA TODOS LOS USUARIOS.';
+            notaBp.style.color = bpGuardado ? 'var(--comment)' : 'var(--danger)';
+        }
 
-        // Cargar valor actual
+        // No borrar lo que se está escribiendo si llega una actualización de Firebase.
         const inpBp = document.getElementById('user-modal-bp');
-        if (inpBp) inpBp.value = String(rec.bp || '').trim().toUpperCase();
+        if (inpBp) {
+            if (userModalBp !== null && document.activeElement !== inpBp) inpBp.value = userModalBp;
+            else if (document.activeElement !== inpBp) inpBp.value = bpGuardado;
+        }
 
         // selector de equipo para roles por equipo
         if (equipoRolWrap && equipoRolSel) {
@@ -7387,20 +7448,27 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
         if (!key) return;
         const puedeEditar = administraAlgunEquipo(sessionUser()) || isSuperAdmin(sessionUser());
         if (!puedeEditar) return showToast('⚠️ NO TIENES PERMISOS PARA EDITAR ESTE USUARIO');
-        const bp = (document.getElementById('user-modal-bp')?.value || '').trim().toUpperCase();
+        const bp = normalizeBp(document.getElementById('user-modal-bp')?.value || '');
+        if (!bp) return showConfirm('ESCRIBE EL BP DEL USUARIO. ES OBLIGATORIO PARA TODOS LOS ROLES.', null);
+        if (bp.length < 3) return showConfirm('EL BP DEBE TENER AL MENOS 3 CARACTERES.', null);
+
+        const rec = usuariosDB[userKeyFor(key)] || {};
+        const previo = rec.bp || '';
+        if (normalizeBp(previo) === bp) {
+            userModalBp = null;
+            renderUserModal();
+            return showToast('ℹ️ EL BP YA ERA ' + bp);
+        }
         const nodo = claveNodoDe(key);
         const bpRef = ref(db, 'mantenimiento/alisteo/usuarios/' + nodo + '/bp');
-        const previo = (usuariosDB[userKeyFor(key)] || {}).bp || '';
-        
-        const rec = usuariosDB[userKeyFor(key)] || {};
         rec.bp = bp;
-        
-        dbSet(bpRef, bp || null, 'GUARDAR BP')
+
+        dbSet(bpRef, bp, 'GUARDAR BP')
             .then(() => {
                 userModalBp = null;
                 refreshAdminList();
                 renderSugerencias();
-                showToast(bp ? '✅ BP GUARDADO: ' + bp : '✅ BP BORRADO');
+                showToast('✅ BP GUARDADO: ' + bp);
             })
             .catch((e) => {
                 rec.bp = previo;
@@ -7476,12 +7544,10 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
         if (repetido) {
             return showConfirm('YA EXISTE OTRO USUARIO CON ESE EMAIL:\n' + String(repetido).toUpperCase() + '\n\nCADA PERSONA TIENE SU PROPIO CORREO.', null);
         }
-        // El super admin conserva el comportamiento anterior: mueve el registro al nodo
-        // del correo nuevo (escribir sobre el nodo entero es de el). Un admin de equipo
-        // no puede, asi que reescribe solo el campo 'email': el registro se queda donde
-        // esta y la persona entra igual con el correo nuevo.
-        const mover = isSuperAdmin(sessionUser()) && sanitizeKey(email) !== claveNodoDe(key);
-        // el registro se cambia de nodo, asi que se pide una confirmacion de verdad
+        // La identidad es el CAMPO email, no el nombre del nodo. Actualizar solo ese
+        // campo evita copiar/borrar el usuario y todos sus índices en operaciones que
+        // podían quedar a medias o ser rechazadas por permisos.
+        // Se pide confirmación porque la cuenta Google anterior dejará de tener acceso.
         const nombre = String((usuariosDB[actualKey] || {}).nombre || '').trim().toUpperCase();
         showConfirm(
             'SE CAMBIARÁ EL EMAIL DE ' + (nombre || actual.toUpperCase()) + ':\n\n'
@@ -7489,7 +7555,7 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
             + '· DESPUÉS: ' + email.toUpperCase() + '\n\n'
             + '⚠️ LA PERSONA TENDRÁ QUE VOLVER A ENTRAR CON EL EMAIL NUEVO.\n'
             + '⚠️ SI EL NUEVO ESTÁ MAL ESCRITO, NADIE PODRÁ ENTRAR CON ESA CUENTA.',
-            () => (mover ? guardarEmail(key, email) : guardarEmailEnElMismoNodo(key, email))
+            () => guardarEmailEnElMismoNodo(key, email)
                 .then((r) => {
                     userModalEmail = null;   // ya está guardado: se puede volver a pintar
                     // el registro se reindexa por el correo nuevo: el modal sigue abierto
@@ -7497,8 +7563,7 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
                     if (r && r.clave) userModalUser = r.clave;
                     refreshAdminList();
                     renderSugerencias();
-                    showToast('✅ EMAIL GUARDADO: ' + email.toUpperCase()
-                        + (mover ? ' · AVISA A LA PERSONA QUE ENTRE DE NUEVO' : ''));
+                    showToast('✅ EMAIL GUARDADO: ' + email.toUpperCase() + ' · AVISA A LA PERSONA QUE ENTRE DE NUEVO');
                 })
                 .catch((e) => {
                     console.error('FIREBASE WRITE ERROR', e);
@@ -8926,15 +8991,18 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
         // NUEVO: Validar BP para cambiar estado/alerta
         const camposEstado = ['done', 'estado', 'estadoOtro', 'estadoComment', 'atencion', 'alerta', 'alertaByTL', 'alertaNombre'];
         const tocaEstado = Object.keys(cambios).some(c => camposEstado.includes(c));
+        const asignadosBp = tarea.asignadosBp || [];
+        const techsNombres = (tarea.techs || '').split(' - ').map(n => n.trim().toUpperCase()).filter(Boolean);
+        const tareaTieneTecnicos = asignadosBp.length > 0 || techsNombres.length > 0;
 
-        if (tocaEstado) {
+        // Sin técnicos asignados no hay BP que comprobar: cualquier rol con
+        // permiso de trabajo puede marcar la tarea, igual que ofrece la interfaz.
+        if (tocaEstado && tareaTieneTecnicos) {
             const u = sessionUser();
             const miBp = (usuariosDB[userKeyFor(u)] || {}).bp || '';
             const miNombre = displayNameFor(u); // nombre visible del usuario logueado
-            const asignadosBp = tarea.asignadosBp || [];
             
             // FALLBACK: si no hay asignadosBp, usar campo techs (nombres) para compatibilidad
-            const techsNombres = (tarea.techs || '').split(' - ').map(n => n.trim().toUpperCase()).filter(Boolean);
             const asignados = asignadosBp.length > 0 ? asignadosBp : techsNombres;
             const usaFallback = asignadosBp.length === 0 && techsNombres.length > 0;
             
@@ -8942,7 +9010,6 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
             const esSuperAdminFirebase = isSuperAdmin(u);
             // Rol funcional SUPER (rolGlobal: 'super') - igual que TL
             const esSuperFuncional = rolGlobalDe(u) === 'super';
-            const esPlanner = rolGlobalDe(u) === 'planner';
             const esTl = puede(u, 'lider', currentTeam);
             
             // Determinar si puede cambiar ESTADOS sin BP asignado
@@ -9156,8 +9223,8 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
     window.closeBpSetupModal = closeBpSetupModal;
 
     function saveBpSetup() {
-        const bp1 = document.getElementById('bp-setup-input').value.trim().toUpperCase();
-        const bp2 = document.getElementById('bp-setup-confirm').value.trim().toUpperCase();
+        const bp1 = normalizeBp(document.getElementById('bp-setup-input').value);
+        const bp2 = normalizeBp(document.getElementById('bp-setup-confirm').value);
         const errorEl = document.getElementById('bp-setup-error');
         
         if (!bp1 || !bp2) {
@@ -9181,10 +9248,12 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
         const bpRef = ref(db, 'mantenimiento/alisteo/usuarios/' + nodo + '/bp');
         
         mostrarSpinnerCarga();
+        const saveBtn = document.getElementById('bp-setup-save-btn');
+        if (saveBtn) saveBtn.disabled = true;
         set(bpRef, bp1)
             .then(() => {
-                // Actualizar en memoria
-                const rec = usuariosDB[key] || {};
+                // Actualizar en memoria solo después de que Firebase confirme.
+                const rec = userRec(key);
                 rec.bp = bp1;
                 ocultarSpinnerCarga();
                 closeBpSetupModal();
@@ -9205,14 +9274,15 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
                 ocultarSpinnerCarga();
                 console.error('FIREBASE WRITE ERROR (bp setup)', e);
                 errorEl.innerText = 'ERROR AL GUARDAR: ' + (e.code || e.message);
+                validarBpSetup();
             });
     }
     window.saveBpSetup = saveBpSetup;
 
     // Validación en tiempo real para habilitar botón
     function validarBpSetup() {
-        const bp1 = document.getElementById('bp-setup-input').value.trim().toUpperCase();
-        const bp2 = document.getElementById('bp-setup-confirm').value.trim().toUpperCase();
+        const bp1 = normalizeBp(document.getElementById('bp-setup-input').value);
+        const bp2 = normalizeBp(document.getElementById('bp-setup-confirm').value);
         const btn = document.getElementById('bp-setup-save-btn');
         const errorEl = document.getElementById('bp-setup-error');
         
@@ -9222,6 +9292,8 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
         } else {
             btn.disabled = true;
             if (bp1 && bp2 && bp1 !== bp2) errorEl.innerText = 'LOS BP NO COINCIDEN';
+            else if ((bp1 || bp2) && (bp1.length < 3 || bp2.length < 3)) errorEl.innerText = 'EL BP DEBE TENER AL MENOS 3 CARACTERES';
+            else errorEl.innerText = '';
         }
     }
     // Exponer globalmente para los handlers inline oninput
@@ -10279,7 +10351,7 @@ async function showTechDetailsFromPanel(techName) {
         const puedeCompletarTarea = !locked && puedeCompletarEn(equipoT);
         const puedeEditarTarea = !locked && puedePlanificarEn(equipoT);
         
-        // NUEVO: Validar BP para técnico/usuario (configurable para TL/Super/Planner)
+        // Validar BP para técnico/usuario (configurable para TL/Super).
         const u = sessionUser();
         const miBp = (usuariosDB[userKeyFor(u)] || {}).bp || '';
         const miNombre = displayNameFor(u);
@@ -10289,7 +10361,6 @@ async function showTechDetailsFromPanel(techName) {
         const usaFallback = asignadosBp.length === 0 && techsNombres.length > 0;
         const esSuperAdminFirebase = isSuperAdmin(u);
         const esSuperFuncional = rolGlobalDe(u) === 'super';
-        const esPlanner = rolGlobalDe(u) === 'planner';
         const esTl = puede(u, 'lider', equipoT);
         
         // Determinar si puede cambiar ESTADOS sin BP asignado (igual que en guardarMarcaTarea)
@@ -10313,9 +10384,10 @@ async function showTechDetailsFromPanel(techName) {
         // Para UI: si tiene técnicos y no está asignado y no puede cambiar sin BP → OCULTAR botones
         const mostrarBotonesEstado = puedeCompletarTarea && (sinRestricciones || bpPermitido || estaAsignado);
         
-        // ALERTAS: TL y Super Admin SIEMPRE pueden poner alertas (incluso sin estar asignados)
-        const puedeAlertarSiempre = esSuperAdminFirebase || esSuperFuncional || esTl;
-        const mostrarBotonAlerta = puedeCompletarTarea && (sinRestricciones || bpPermitido || estaAsignado || puedeAlertarSiempre);
+        // La alerta usa la MISMA validación del guardado: mostrarla sin permiso
+        // solo producía un rechazo después de escribir el comentario. El super admin
+        // conserva acceso total; TL/Super sin BP dependen del modo supervisión.
+        const mostrarBotonAlerta = puedeCompletarTarea && (sinRestricciones || bpPermitido || estaAsignado || esSuperAdminFirebase);
 
         const toggleClick = mostrarBotonesEstado ? `onclick="toggleTask(${Number(avion.id)}, ${Number(t.id)})"` : "";
         const toggleCursor = mostrarBotonesEstado ? "" : "cursor: default; opacity: 0.6;";
@@ -12962,13 +13034,74 @@ function openEditGroupTechs(groupTitle) {
         const s = getPrintScale(paginas);
         document.documentElement.style.setProperty('--print-font-size', (IMPRESION_FONT_PX * s) + 'px');
     }
+    function esImpresionMovil() {
+        return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '')
+            || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    }
     function abrirDialogoImpresion() {
         const m = document.getElementById('print-dialog');
+        const nota = document.getElementById('print-mobile-note');
+        const fallback = document.getElementById('print-mobile-fallback');
+        if (nota) {
+            nota.textContent = 'EN EL CELULAR SE ABRIRÁ UNA HOJA NUEVA. ALLÍ PODRÁS IMPRIMIR O GUARDAR COMO PDF.';
+            nota.style.display = esImpresionMovil() ? 'block' : 'none';
+        }
+        // Cada intento nuevo parte limpio; el enlace solo aparece si el navegador
+        // bloquea la apertura automática de la hoja.
+        if (fallback) fallback.style.display = 'none';
         if (m) m.style.display = 'block';
     }
     function cerrarDialogoImpresion() {
         const m = document.getElementById('print-dialog');
         if (m) m.style.display = 'none';
+    }
+    let impresionFallbackUrl = null;
+    function htmlImpresionMovil(paginas) {
+        const area = document.getElementById('print-area');
+        if (!area) throw new Error('NO HAY CONTENIDO PARA IMPRIMIR');
+        const copia = area.cloneNode(true);
+        copia.querySelectorAll('.no-print, .leader-only').forEach(el => el.remove());
+        const escala = getPrintScale(paginas);
+        const estilos = Array.from(document.querySelectorAll('style')).map(s => s.textContent).join('\n');
+        // La hoja independiente funciona también en una PWA instalada, donde llamar
+        // window.print() sobre la ventana principal puede no hacer nada en iOS/Android.
+        return '<!DOCTYPE html><html lang="es" style="--print-font-size:' + (IMPRESION_FONT_PX * escala) + 'px"><head>'
+            + '<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+            + '<base href="' + escapeAttr(document.baseURI) + '">'
+            + '<title>Programación Diaria · Imprimir / PDF</title><style>' + estilos + '</style>'
+            + '<style>.print-doc-tools{position:sticky;top:0;z-index:9999;display:flex;justify-content:center;gap:10px;align-items:center;padding:12px;background:#fff;border-bottom:2px solid #2A0087;box-shadow:0 2px 8px #0002}.print-doc-tools button{height:40px;padding:0 18px;border:0;border-radius:10px;background:#2A0087;color:#fff;font-weight:800}.print-doc-tools span{font-size:10px;color:#526176}@media print{.print-doc-tools{display:none!important}}</style></head><body>'
+            + '<div class="print-doc-tools"><button type="button" onclick="window.print()">🖨️ IMPRIMIR / GUARDAR PDF</button><span>SI NO SE ABRE SOLO, TOCA ESTE BOTÓN</span></div>'
+            + '<div class="container">' + copia.outerHTML + '</div>'
+            + '<script>window.addEventListener("load",function(){setTimeout(function(){window.print();},600);});<\/script></body></html>';
+    }
+    function abrirImpresionMovil(paginas) {
+        const html = htmlImpresionMovil(paginas);
+        // Abrir sobre el gesto del usuario, antes de cualquier temporizador, reduce
+        // los bloqueos de ventanas emergentes en Safari y Chrome móvil.
+        const hoja = window.open('', '_blank');
+        if (hoja) {
+            hoja.document.open();
+            hoja.document.write(html);
+            hoja.document.close();
+            return true;
+        }
+        // Si el navegador bloquea window.open, un enlace activado por otro toque sí
+        // puede abrir el documento. El blob conserva exactamente la misma impresión.
+        if (impresionFallbackUrl) URL.revokeObjectURL(impresionFallbackUrl);
+        impresionFallbackUrl = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+        const fallback = document.getElementById('print-mobile-fallback');
+        const nota = document.getElementById('print-mobile-note');
+        if (fallback) {
+            fallback.href = impresionFallbackUrl;
+            fallback.style.display = 'inline-flex';
+        }
+        if (nota) {
+            nota.textContent = 'EL NAVEGADOR BLOQUEÓ LA APERTURA AUTOMÁTICA. TOCA "ABRIR HOJA PARA IMPRIMIR / PDF".';
+            nota.style.display = 'block';
+        }
+        const dialogo = document.getElementById('print-dialog');
+        if (dialogo) dialogo.style.display = 'block';
+        return false;
     }
     function confirmarImpresion(paginas) {
         window.__printPaginas = paginas;
@@ -12987,8 +13120,18 @@ function openEditGroupTechs(groupTitle) {
                 }
             }
         }
-        aplicarEscalaImpresion(window.__printPaginas);
-        window.print();
+        try {
+            if (esImpresionMovil()) {
+                abrirImpresionMovil(window.__printPaginas);
+            } else {
+                aplicarEscalaImpresion(window.__printPaginas);
+                window.print();
+            }
+        } catch (e) {
+            console.error('ERROR AL PREPARAR LA IMPRESIÓN:', e);
+            document.documentElement.style.removeProperty('--print-font-size');
+            showToast('⚠️ NO SE PUDO PREPARAR LA IMPRESIÓN (' + (e.message || e) + ')');
+        }
     }
 
     // ─── ORDENAR MANUALMENTE (drag & drop con Pointer Events) ───
@@ -13586,15 +13729,15 @@ function openEditGroupTechs(groupTitle) {
         // editar usuario (lápiz de la lista del panel admin)
         abrirEditarUsuario, renderUserModal, userModalEscribeNombre,
         userModalPonerRol, userModalAlternarAdmin, userModalAlternarEquipo, userModalCambiarEquipoRol,
-        userModalGuardarNombre,
+        userModalGuardarNombre, userModalEscribeBp, userModalGuardarBp,
         userModalEscribeEmail, userModalGuardarEmail, userModalEliminar, limpiarRegistrosBasura, registrosBasura,
         adminCambiarAdmin,
         switchTeam, adminCambiaEquipoPanel, adminCrearEquipo, abrirNuevoEquipo, cerrarNuevoEquipo, newTeamEscribe,
         cerrarAdminModal,
         adminAlternarEquipo, adminQuitarDeEquipo,
         adminRenombrarEquipoSeleccion, adminAlternarEquipoSeleccion, adminEliminarEquipoSeleccion,
-        // mantenimiento (solo super admin)
-        adminAlternarMantenimiento,
+        // mantenimiento y supervisión (solo super admin)
+        adminAlternarMantenimiento, adminAlternarTlSuperEstados,
         equiposDelPanel, puedoGestionarEquipo, usuariosDeEquipo, avisosEquipoBar,
         doGoogleLogin, logoutFull,
         deactivateLeaderUI, toggleCleanView, toggleMobileUnlock, toggleLeaderPanel
