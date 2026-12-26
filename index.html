@@ -1530,6 +1530,10 @@
         /* Indicador de reconexión (esquina inferior derecha, sutil) */
         .conn-spinner { position: fixed; bottom: 20px; right: 20px; z-index: 1500; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; background: var(--surface); border-radius: 50%; box-shadow: 0 4px 14px color-mix(in srgb, var(--black) 25%, transparent); }
         .conn-spinner-ring { width: 22px; height: 22px; border-radius: 50%; border: 3px solid color-mix(in srgb, var(--primary) 15%, transparent); border-top-color: var(--cyan); animation: bootspin .8s linear infinite; }
+        .conn-spinner-wifi-off { display: none; width: 22px; height: 22px; color: var(--primary); }
+        .conn-spinner.is-offline .conn-spinner-ring { display: none; }
+        .conn-spinner.is-offline .conn-spinner-wifi-off { display: block; animation: wifiOffPulse 2.4s ease-in-out infinite; }
+        @keyframes wifiOffPulse { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
         @keyframes connspin { to { transform: rotate(360deg); } }
         #toast.show { visibility: visible; opacity: 1; }
 
@@ -2237,6 +2241,16 @@
 
 <div id="conn-spinner" class="conn-spinner" aria-label="Reconectando" style="display:none;">
     <div class="conn-spinner-ring"></div>
+    <svg class="conn-spinner-wifi-off" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" title="Offline" aria-hidden="true" focusable="false">
+        <title>Offline</title>
+        <path d="M2 2l20 20"/>
+        <path d="M8.5 16.5a5 5 0 0 1 7 0"/>
+        <path d="M5 12.86a10 10 0 0 1 5.17-2.69"/>
+        <path d="M10.71 5.05A16 16 0 0 1 22.58 9"/>
+        <path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"/>
+        <path d="M16.5 16.5a5 5 0 0 0-1.5-1.1"/>
+        <circle cx="12" cy="20" r="1" fill="currentColor" stroke="none"/>
+    </svg>
 </div>
 
 <button type="button" id="fab-unlock" class="fab-unlock no-print" onclick="toggleMobileUnlock()" aria-label="Activar botones">
@@ -2388,7 +2402,7 @@
         <div class="modal-header">✈️ AGREGAR NUEVO AVIÓN</div>
         <input type="text" id="add-ac-reg" placeholder="MATRÍCULA (EJ: CC-BGM)" maxlength="6" oninput="formatMatricula(this)">
         <div class="modal-row">
-            <input type="text" id="add-ac-wp" placeholder="WP (T00...)" maxlength="8">
+            <input type="text" id="add-ac-wp" placeholder="WP (T...)" maxlength="8" oninput="autoFormatTango(this)" onblur="autoFormatTango(this, true)">
             <input type="text" id="add-ac-pos" placeholder="POSICIÓN">
         </div>
         <div class="modal-row" style="display: flex; gap: 15px;">
@@ -2431,7 +2445,7 @@
                 <div class="wp-sec">DATOS DEL AVIÓN <span class="wp-n" id="wp-import-orig"></span></div>
                 <div class="modal-row">
                     <input type="text" id="wp-ac-reg" placeholder="MATRÍCULA (EJ: CC-BGM)" maxlength="6" oninput="formatMatricula(this)">
-                    <input type="text" id="wp-ac-wp" placeholder="WP (T00...)" maxlength="8" oninput="wpAvisoImport()">
+                    <input type="text" id="wp-ac-wp" placeholder="WP (T...)" maxlength="8" oninput="autoFormatTango(this); wpAvisoImport()" onblur="autoFormatTango(this, true); wpAvisoImport()">
                 </div>
                 <div class="modal-row">
                     <input type="text" id="wp-ac-pos" placeholder="POSICIÓN">
@@ -2525,7 +2539,7 @@
         <div class="modal-header" id="edit-avion-header">✏️ EDITAR TIEMPOS</div>
         <input type="text" id="edit-ac-reg" placeholder="MATRÍCULA" maxlength="6" oninput="formatMatricula(this)">
         <div class="modal-row">
-            <input type="text" id="edit-ac-wp" placeholder="WP (T00...)" maxlength="8">
+            <input type="text" id="edit-ac-wp" placeholder="WP (T...)" maxlength="8" oninput="autoFormatTango(this)" onblur="autoFormatTango(this, true)">
             <input type="text" id="edit-ac-pos" placeholder="POSICIÓN">
         </div>
         <div class="modal-row" style="display: flex; gap: 15px;">
@@ -2561,10 +2575,10 @@
                 <input type="text" id="add-task-avion-start" placeholder="INICIO" style="flex:1;">
                 <input type="text" id="add-task-avion-end" placeholder="FIN" style="flex:1;">
             </div>
-            <input type="text" id="add-task-avion-wp" placeholder="WP (opcional)" style="margin-bottom:4px;">
+            <input type="text" id="add-task-avion-wp" placeholder="WP (opcional)" maxlength="8" oninput="autoFormatTango(this)" onblur="autoFormatTango(this, true)" style="margin-bottom:4px;">
         </div>
         <input type="text" id="add-task-desc" placeholder="TÍTULO DE LA TAREA" oninput="handleTaskDescInput(this, 'add-task-tango')">
-        <input type="text" id="add-task-tango" placeholder="T00..." maxlength="8" oninput="autoFormatTango(this)">
+        <input type="text" id="add-task-tango" placeholder="T..." maxlength="8" oninput="autoFormatTango(this)" onblur="autoFormatTango(this, true)">
         
         <div style="font-size: 10px; font-weight: bold; color: var(--primary); margin: 8px 0 4px;">ASIGNAR TÉCNICOS:</div>
         <div class="tech-grid" id="add-task-techs"></div>
@@ -2614,7 +2628,7 @@
     <div class="modal-content">
         <div class="modal-header">✏️ EDITAR TAREA / ACTIVIDAD</div>
         <input type="text" id="edit-task-desc" placeholder="TÍTULO DE LA TAREA" oninput="handleTaskDescInput(this, 'edit-task-tango')">
-        <input type="text" id="edit-task-tango" placeholder="T00..." maxlength="8" oninput="autoFormatTango(this)">
+        <input type="text" id="edit-task-tango" placeholder="T..." maxlength="8" oninput="autoFormatTango(this)" onblur="autoFormatTango(this, true)">
         
         <div id="edit-task-times" style="display:none;">
             <div class="modal-row" style="display: flex; gap: 15px;">
@@ -5235,7 +5249,6 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
     let splashHidden = false;
     let conexionMonitorActivo = false;
     let estabaDesconectado = false;
-    let primerConexionVista = false;
     let gateRolesTimer = null;
     let sesionVigente = '';
     const staticUnsubs = [];
@@ -5243,8 +5256,124 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
     let unsubGlobalTechTurnos = null;
     let unsubPredefTasks = null;
 
+    // ─── CACHÉ LOCAL POR TURNO / EQUIPO / FECHA ────────────────────────────
+    // Copia local de {aviones, techs, header} en localStorage, independiente del
+    // login de Google. Sirve para pintar al instante (stale-while-revalidate) y
+    // para resistir cortes o conexiones zombi. Expiración DURA de 12 h: vencida
+    // (o con otro schemaVersion) se borra y se trata como miss.
+    const PD_CACHE_PREFIX = 'pd_cache:';
+    const PD_CACHE_SCHEMA = 1;
+    const PD_CACHE_TTL_MS = 12 * 60 * 60 * 1000; // 12 horas
+    const PD_ENLACE_TIMEOUT_MS = 8000;           // 6–10 s sin snapshot válido = sin enlace
+
+    function pdCacheClave(team, fecha, turno) {
+        const t = sanitizeTeamId(team);
+        const f = String(fecha || viewingDate);
+        const tn = String(turno || activeTurno).replace(/\s+/g, '_');
+        return PD_CACHE_PREFIX + t + ':' + f + ':' + tn;
+    }
+    function pdCacheDatosValidos(data) {
+        return !!data && typeof data === 'object' && !Array.isArray(data)
+            && Array.isArray(data.aviones) && Array.isArray(data.techs)
+            && !!data.header && typeof data.header === 'object' && !Array.isArray(data.header);
+    }
+    function pdCachePayloadVigente(p, ahora) {
+        if (!p || typeof p !== 'object' || p.schemaVersion !== PD_CACHE_SCHEMA) return false;
+        if (typeof p.savedAt !== 'number' || typeof p.expiresAt !== 'number') return false;
+        if (!isFinite(p.savedAt) || !isFinite(p.expiresAt)) return false;
+        if (!pdCacheDatosValidos(p.data)) return false;
+        // Expiración dura: nunca más de 12 h desde savedAt, aunque expiresAt diga otra cosa.
+        const limiteDuro = Math.min(p.expiresAt, p.savedAt + PD_CACHE_TTL_MS);
+        return ahora <= limiteDuro;
+    }
+    function pdCacheClaves() {
+        const claves = [];
+        try {
+            for (let i = 0; i < localStorage.length; i++) {
+                const k = localStorage.key(i);
+                if (k && k.indexOf(PD_CACHE_PREFIX) === 0) claves.push(k);
+            }
+        } catch (e) {}
+        return claves;
+    }
+    function pdCachePurgar() {
+        try {
+            const ahora = Date.now();
+            pdCacheClaves().forEach((k) => {
+                let p = null;
+                try { p = JSON.parse(localStorage.getItem(k)); } catch (e) { p = null; }
+                if (!pdCachePayloadVigente(p, ahora)) {
+                    try { localStorage.removeItem(k); } catch (e) {}
+                }
+            });
+        } catch (e) {}
+    }
+    function pdCacheLeer(team, fecha, turno) {
+        const clave = pdCacheClave(team, fecha, turno);
+        try {
+            const raw = localStorage.getItem(clave);
+            if (!raw) return null;
+            let p = null;
+            try { p = JSON.parse(raw); } catch (e) { p = null; }
+            if (pdCachePayloadVigente(p, Date.now())) return p.data;
+            // Vencida, corrupta o de otro esquema: se elimina antes de devolver miss
+            // y se aprovecha de purgar el resto de entradas vencidas.
+            try { localStorage.removeItem(clave); } catch (e) {}
+            pdCachePurgar();
+            return null;
+        } catch (e) { return null; }
+    }
+    function pdCacheEsCuota(e) {
+        return !!e && (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22 || e.code === 1014);
+    }
+    function pdCacheEliminarMasAntigua(excluirClave) {
+        const candidatas = [];
+        pdCacheClaves().forEach((k) => {
+            if (k === excluirClave) return;
+            let savedAt = 0;
+            try {
+                const p = JSON.parse(localStorage.getItem(k));
+                savedAt = (p && typeof p.savedAt === 'number' && isFinite(p.savedAt)) ? p.savedAt : 0;
+            } catch (e) { savedAt = 0; }
+            candidatas.push({ key: k, savedAt });
+        });
+        if (!candidatas.length) return false;
+        candidatas.sort((a, b) => a.savedAt - b.savedAt);
+        try { localStorage.removeItem(candidatas[0].key); return true; } catch (e) { return false; }
+    }
+    function pdCacheGuardar(team, data, fecha, turno) {
+        try {
+            if (!pdCacheDatosValidos(data)) return false;
+            const clave = pdCacheClave(team, fecha, turno);
+            const ahora = Date.now();
+            const payload = { schemaVersion: PD_CACHE_SCHEMA, savedAt: ahora, expiresAt: ahora + PD_CACHE_TTL_MS, data };
+            const json = JSON.stringify(payload);
+            // Ante QuotaExceededError se sacrifican las entradas pd_cache:* más
+            // antiguas (savedAt menor, salvo la clave actual) y se reintenta. Si
+            // aun así no cabe, falla en silencio sin romper la UI.
+            while (true) {
+                try {
+                    localStorage.setItem(clave, json);
+                    pdCachePurgar();
+                    return true;
+                } catch (e) {
+                    if (!pdCacheEsCuota(e)) return false;
+                    if (!pdCacheEliminarMasAntigua(clave)) return false;
+                }
+            }
+        } catch (e) { return false; }
+    }
+    function pdCacheLimpiarTodo() {
+        pdCacheClaves().forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} });
+    }
+    // Purga al arrancar: entradas vencidas (> 12 h), corruptas o de esquema viejo.
+    pdCachePurgar();
+
     onAuthStateChanged(auth, (user) => {
+        const anterior = sesionVigente;
         sesionVigente = (user && user.email) || '';
+        // Si había sesión y cambió o se cerró, la caché local ya no es válida.
+        if (anterior && anterior !== sesionVigente) pdCacheLimpiarTodo();
         subscribeRoles(); // nueva identidad → re-suscribir roles con permisos reales
         evaluateGate();
     });
@@ -5261,18 +5390,25 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) return;
         sincronizarSesion();
-        if (dataAttached && estabaDesconectado) {
+        if (dataAttached && (estabaDesconectado || timeoutSinEnlace)) {
             estabaDesconectado = false;
-            const sp = document.getElementById('conn-spinner');
-            if (sp) sp.style.display = 'none';
+            timeoutSinEnlace = false;
+            marcarSyncUI();
             detachData(); attachData();
         }
     });
     window.addEventListener('focus', sincronizarSesion);
     window.addEventListener('online', () => {
-        const sp = document.getElementById('conn-spinner');
-        if (sp) sp.style.display = 'none';
-        if (dataAttached) { detachData(); attachData(); }
+        // Vuelve la red: sincronización normal (spinner) y re-suscripción fresca.
+        if (!dataAttached) { marcarSyncUI(); return; }
+        estabaDesconectado = false;
+        marcarSyncUI();
+        detachData(); attachData();
+    });
+    window.addEventListener('offline', () => {
+        // Sin red: la vista queda como está (solo lectura) y el indicador pasa a wifi-off.
+        estabaDesconectado = true;
+        marcarOfflineUI();
     });
     window.addEventListener('storage', (e) => { if (e.key === AVISO_SESION) location.reload(); });
 
@@ -5310,7 +5446,6 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
         if (dataAttached) return;
         dataAttached = true;
         monitorConexion();
-        mostrarSpinnerCarga();
         // El equipo se resuelve ANTES de suscribirse: las rutas dependen de él.
         updateTeamSwitcher();
         staticUnsubs.push(
@@ -5363,6 +5498,55 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
          render();
         renderTechPills();
         renderGroupMessages();
+        cargandoTurno = false;
+        actualizarIndicadorConexion();
+    }
+
+    // ─── ESTADO DE ENLACE (navigator.onLine + .info/connected + timeout) ───
+    let firebaseConectado = null;            // último valor de .info/connected
+    let timeoutEnlaceTimer = null;
+    let timeoutSinEnlace = false;            // venció el plazo sin snapshot válido
+    let estadoIndicadorConexion = 'sync';    // 'sync' | 'offline'
+    let cargandoTurno = false;               // esperando snapshot fresco del turno
+
+    // Desconectado explícito: el navegador dice offline o Firebase dice que no hay socket.
+    function enlaceDesconectado() {
+        return navigator.onLine === false || firebaseConectado === false;
+    }
+    function hayEnlaceReal() {
+        return !enlaceDesconectado() && !timeoutSinEnlace;
+    }
+    function sinEnlaceReal() { return !hayEnlaceReal(); }
+
+    // Indicador de esquina (conn-spinner):
+    //   sincronizando → spinner actual | sin enlace/timeout → wifi-off con pulso suave
+    //   al día (enlace OK y sin cargas) → oculto.
+    function actualizarIndicadorConexion() {
+        const sp = document.getElementById('conn-spinner');
+        if (!sp) return;
+        const offline = estadoIndicadorConexion === 'offline';
+        const visible = offline ? dataAttached : (cargandoTurno || cargandoCount > 0);
+        sp.classList.toggle('is-offline', offline);
+        sp.style.display = visible ? 'flex' : 'none';
+        sp.setAttribute('aria-label', offline ? 'Offline' : 'Reconectando');
+        sp.setAttribute('title', offline ? 'Offline' : 'Reconectando');
+    }
+    function marcarOfflineUI() {
+        estadoIndicadorConexion = 'offline';
+        actualizarIndicadorConexion();
+    }
+    function marcarSyncUI() {
+        estadoIndicadorConexion = 'sync';
+        actualizarIndicadorConexion();
+    }
+    // Un snapshot válido recibido de Firebase limpia el timeout de enlace y
+    // devuelve el indicador a sincronización normal.
+    function marcarEnlaceActivo() {
+        if (timeoutEnlaceTimer) { clearTimeout(timeoutEnlaceTimer); timeoutEnlaceTimer = null; }
+        timeoutSinEnlace = false;
+        if (firebaseConectado === null && navigator.onLine !== false) firebaseConectado = true;
+        if (!sinEnlaceReal() && estadoIndicadorConexion === 'offline') estadoIndicadorConexion = 'sync';
+        actualizarIndicadorConexion();
     }
 
     // Monitoreo de conexión: avisa si se pierde la conexión y re-suscribe los datos al recuperarla
@@ -5371,35 +5555,39 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
         conexionMonitorActivo = true;
         onValue(ref(db, '.info/connected'), (snap) => {
             const conectado = snap.val() === true;
-            if (!primerConexionVista) {
-            primerConexionVista = true;
-            if (conectado) { estabaDesconectado = false; }
-            return;
-        }
-        if (!conectado) {
+            const antes = firebaseConectado;
+            firebaseConectado = conectado;
+            if (!conectado) {
                 estabaDesconectado = true;
-                mostrarSpinnerCarga();
-            } else if (estabaDesconectado) {
+                marcarOfflineUI();
+                return;
+            }
+            if (navigator.onLine === false) { marcarOfflineUI(); return; }
+            // Recién conectado tras un corte (antes === false) o tras un timeout:
+            // re-suscribir ya con enlace confirmado para recibir valores frescos.
+            if (estabaDesconectado || timeoutSinEnlace || antes === false) {
                 estabaDesconectado = false;
+                timeoutSinEnlace = false;
+                marcarSyncUI();
                 if (dataAttached) { detachData(); attachData(); }
                 else { ocultarSpinnerCarga(); }
+            } else if (estadoIndicadorConexion === 'offline') {
+                marcarSyncUI(); // el socket volvió tras un corte: a sincronizar de nuevo
             }
         }, (e) => console.warn('conexion:', e && e.code));
     }
 
-    // Spinner de carga (esquina inferior derecha): se muestra durante cargas/reconexiones
+    // Cargas generales (escrituras, etc.): mantienen el spinner mientras haya algo en curso.
     let cargandoCount = 0;
     function mostrarSpinnerCarga() {
         cargandoCount++;
-        const sp = document.getElementById('conn-spinner');
-        if (sp) sp.style.display = 'flex';
+        actualizarIndicadorConexion();
     }
     function ocultarSpinnerCarga() {
         cargandoCount = Math.max(0, cargandoCount - 1);
         if (cargandoCount === 0) {
             setTimeout(() => {
-                const sp = document.getElementById('conn-spinner');
-                if (sp && cargandoCount === 0) sp.style.display = 'none';
+                if (cargandoCount === 0) actualizarIndicadorConexion();
             }, 500);
         }
     }
@@ -5565,6 +5753,8 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
         limpiarPantallaMantenimiento();
         detachData();
         deactivateLeaderUI();
+        // Usuario sin sesión o sin rol autorizado: no debe quedar programación en caché.
+        pdCacheLimpiarTodo();
         if (btnLogout) btnLogout.style.display = 'none';   // sin sesión no hay nada que cerrar
         currentTeam = null;                          // el equipo depende de la identidad
         const switcher = document.getElementById('team-switcher');
@@ -5618,6 +5808,7 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
     async function logoutFull() {
         if (loggingOut) return; // ignora clics repetidos mientras se cierra
         loggingOut = true;
+        pdCacheLimpiarTodo(); // la caché local de programación se borra al cerrar sesión
         try { await signOut(auth); } catch (e) {} // ESPERA a que la sesión de Google se cierre de verdad antes de recargar
         myEmail = '';
         deactivateLeaderUI();
@@ -6030,12 +6221,23 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
         showToast(msg);
     }
 
+     // ¿La escritura va a la programación de un turno? (datos/<equipo>/historial/...)
+     function esRutaDeTurno(r) {
+         return String(r || '').indexOf('/historial/') > -1;
+     }
      function dbSet(r, v, label) {
+         const esTurno = esRutaDeTurno(r);
+         // Sin enlace real no se escriben datos de turno (modo solo lectura).
+         if (esTurno && sinEnlaceReal()) {
+             showToast('📡 SIN CONEXIÓN · MODO SOLO LECTURA: NO SE GUARDÓ NINGÚN CAMBIO');
+             return Promise.resolve();
+         }
          mostrarSpinnerCarga();
-         return set(r, v).catch((e) => {
+         return pdSeguimientoEscritura(set(r, v), esTurno).catch((e) => {
              console.error('FIREBASE WRITE ERROR', e);
              let msg = '⚠️ NO SE GUARDÓ' + (label ? ' (' + label + ')' : '') + ': ' + (e.code || e.message);
              if ((e.code || '').includes('permission')) {
+                 pdCacheLimpiarTodo();
                  if (String(r || '').indexOf('/pd/equipos/') > -1) {
                      msg = '🔒 FALTAN LAS REGLAS NUEVAS: PUBLICA REGLAS_FIREBASE.json (pd/equipos)';
                  } else {
@@ -6053,11 +6255,18 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
     // Se usa para marcar tareas: las reglas dejan al tecnico tocar solo
     // 'done', 'atencion' y las alertas, no el turno entero.
      function dbUpd(r, obj, label) {
+         const esTurno = esRutaDeTurno(r);
+         // Sin enlace real no se escriben datos de turno (modo solo lectura).
+         if (esTurno && sinEnlaceReal()) {
+             showToast('📡 SIN CONEXIÓN · MODO SOLO LECTURA: NO SE GUARDÓ NINGÚN CAMBIO');
+             return Promise.resolve();
+         }
          mostrarSpinnerCarga();
-         return update(r, obj).catch((e) => {
+         return pdSeguimientoEscritura(update(r, obj), esTurno).catch((e) => {
              console.error('FIREBASE WRITE ERROR', e);
              let msg = '⚠️ NO SE GUARDÓ' + (label ? ' (' + label + ')' : '') + ': ' + (e.code || e.message);
              if ((e.code || '').includes('permission')) {
+                 pdCacheLimpiarTodo();
                  msg = !googleUser()
                      ? '🔒 SIN PERMISO DE ESCRITURA: CIERRA SESIÓN Y ENTRA CON GOOGLE'
                      : '🔒 SIN PERMISO DE ESCRITURA (' + (e.code || '') + ')';
@@ -6069,7 +6278,12 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
 
     function readErr(err) {
         console.error('FIREBASE READ ERROR', err);
-        if ((err.code || '').includes('permission') && !googleUser()) evaluateGate(); // sesión caída: vuelve a la puerta de Google
+        if ((err.code || '').includes('permission')) {
+            // Sesión caída o rol revocado: nada de caché local; evaluateGate decide
+            // si corresponde volver al login o si el usuario sigue autorizado.
+            pdCacheLimpiarTodo();
+            evaluateGate();
+        }
         // si el equipo que se está viendo quedó desactivado, la app ya está saltando a otro:
         // ese error es esperado y no debe avisar al usuario. Si NO hay a donde saltar
         // (todos desactivados) sí se avisa, para que el panel no se quede mudo.
@@ -7788,6 +8002,12 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
         // acaba de hacer el usuario ya se habría perdido, porque estaba en una
         // lista que se descartó al re-atarla.
         asegurarEquipoLigado();
+        // Sin enlace real la programación queda en solo lectura: no se encolan
+        // mutaciones que Firebase rechazaría o que ensuciarían la caché local.
+        if (sinEnlaceReal()) {
+            showToast('📡 SIN CONEXIÓN · MODO SOLO LECTURA: NO SE GUARDÓ NINGÚN CAMBIO');
+            return true;
+        }
         if (isShiftLockedForMe()) {
             alert("🔒 ESTE TURNO ESTÁ CERRADO. Solo quien cerró el turno o un super admin puede modificarlo.");
             return true;
@@ -7802,19 +8022,152 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
         const [y, m, d] = viewingDate.split('-');
         return `mantenimiento/alisteo/datos/${sanitizeTeamId(team || currentTeam)}/historial/${y}/${m}/${d}/${safeTurno}`;
     }
+    let cicloEscucha = null;        // { id, fecha, turno, equipos, listo } de la escucha actual
+    let cicloEscuchaSeq = 0;
+    let timersGuardadoCache = {};   // <equipo> -> timeout de guardado en caché
+    let pdEscriturasPendientes = 0; // escrituras de turno en vuelo (no cachear estado optimista)
+
+    function cancelarGuardadoCachePendiente() {
+        Object.keys(timersGuardadoCache).forEach(t => { clearTimeout(timersGuardadoCache[t]); });
+        timersGuardadoCache = {};
+    }
     function cancelarListenersTurno() {
         [].concat(unsubAviones || [], unsubTechs || [], unsubHeader || []).forEach(u => { try { u(); } catch (e) {} });
         unsubAviones = []; unsubTechs = []; unsubHeader = [];
+        cancelarGuardadoCachePendiente();
+        if (timeoutEnlaceTimer) { clearTimeout(timeoutEnlaceTimer); timeoutEnlaceTimer = null; }
+        cicloEscucha = null;
+    }
+    function pdClonar(valor) {
+        try { return JSON.parse(JSON.stringify(valor)); } catch (e) { return valor; }
+    }
+    function equipoConDatos(team) {
+        const d = turnoDatos[team];
+        if (!d) return false;
+        return (Array.isArray(d.aviones) && d.aviones.length > 0)
+            || (Array.isArray(d.techs) && d.techs.length > 0)
+            || (!!d.header && typeof d.header === 'object' && Object.keys(d.header).length > 0);
+    }
+    // Guarda la copia local solo cuando llegaron las tres hojas desde Firebase en
+    // esta escucha (snapshot completo), con enlace real y tras un breve rebote.
+    function pdProgramarGuardadoEquipo(team) {
+        const ciclo = cicloEscucha;
+        if (!ciclo) return;
+        const est = ciclo.equipos[team];
+        if (!est) return;
+        if (!(est.recibido.aviones && est.recibido.techs && est.recibido.header)) return;
+        clearTimeout(timersGuardadoCache[team]);
+        timersGuardadoCache[team] = setTimeout(() => {
+            delete timersGuardadoCache[team];
+            if (cicloEscucha !== ciclo) return;       // cambió turno/equipo/fecha
+            if (sinEnlaceReal()) return;              // sin enlace real no se guarda nada
+            if (pdEscriturasPendientes > 0) return;   // hay una escritura en vuelo: no cachear el estado optimista
+            const datos = {
+                aviones: est.copia.aviones,
+                techs: normalizeTechs(est.copia.techs || []),
+                header: est.copia.header || {}
+            };
+            pdCacheGuardar(team, datos, ciclo.fecha, ciclo.turno);
+        }, 400);
+    }
+    function pdReprogramarGuardadoCache() {
+        if (!cicloEscucha) return;
+        Object.keys(cicloEscucha.equipos).forEach(t => pdProgramarGuardadoEquipo(t));
+    }
+    // Sigue una escritura de turno: mientras esté en vuelo no se guarda caché con
+    // el estado optimista local; al confirmarse se reprograma el guardado.
+    function pdSeguimientoEscritura(promesa, esTurno) {
+        if (!esTurno) return promesa;
+        pdEscriturasPendientes++;
+        return promesa.then(
+            (v) => {
+                pdEscriturasPendientes = Math.max(0, pdEscriturasPendientes - 1);
+                if (pdEscriturasPendientes === 0) pdReprogramarGuardadoCache();
+                return v;
+            },
+            (e) => {
+                pdEscriturasPendientes = Math.max(0, pdEscriturasPendientes - 1);
+                throw e;
+            }
+        );
+    }
+    // Snapshot entrante de Firebase para una hoja del turno. Devuelve true si se
+    // aceptó y pintó. Los errores van a readErr; las formas rotas o los vacíos
+    // anómalos sin enlace real se ignoran para no pisar datos sanos.
+    function recibirSnapshotTurno(team, campo, snapshot, miCiclo) {
+        const ciclo = cicloEscucha;
+        if (!ciclo || ciclo.id !== miCiclo) return false;
+        const est = ciclo.equipos[team];
+        if (!est) return false;
+        let crudo = null;
+        try { crudo = (snapshot && snapshot.exists && snapshot.exists()) ? snapshot.val() : null; } catch (e) { return false; }
+        let valor;
+        if (campo === 'aviones' || campo === 'techs') {
+            if (crudo !== null && !Array.isArray(crudo)) return false; // forma rota: ignorar
+            valor = Array.isArray(crudo) ? crudo : [];
+        } else {
+            if (crudo !== null && (typeof crudo !== 'object' || Array.isArray(crudo))) return false;
+            valor = (crudo && typeof crudo === 'object') ? crudo : {};
+        }
+        const vacio = (campo === 'header') ? Object.keys(valor).length === 0 : valor.length === 0;
+        // Sin enlace confirmado (o con timeout vencido) un vacío es sospechoso:
+        // no se pisa la vista ni la caché. Tampoco se pisa una vista con datos
+        // sanos mientras el navegador/Firebase digan que no hay conexión.
+        if (vacio && (enlaceDesconectado() || timeoutSinEnlace)) return false;
+        if (enlaceDesconectado() && equipoConDatos(team)) return false;
+
+        est.recibido[campo] = true;
+        est.copia[campo] = pdClonar(valor);
+        marcarEnlaceActivo();
+        llegaTurno(team, campo, valor);
+        pdProgramarGuardadoEquipo(team);
+
+        if (!ciclo.listo) {
+            const equipos = Object.keys(ciclo.equipos);
+            const completo = equipos.length > 0 && equipos.every(t => {
+                const r = ciclo.equipos[t].recibido;
+                return r.aviones && r.techs && r.header;
+            });
+            if (completo) {
+                ciclo.listo = true;
+                cargandoTurno = false;
+                actualizarIndicadorConexion();
+            }
+        }
+        return true;
     }
     // Un turno = una suscripción por hoja. Con la vista de todos son varias, una
     // por equipo, y todas se escriben en el mismo mapa: así el resto de la app
     // sigue leyendopoon lo mismo (turnoDatos[currentTeam]).
     function listenToTurno(turno) {
         if (!dataAttached) return; // sin acceso: no conectar nada
-        mostrarSpinnerCarga();
         cancelarListenersTurno();
         turnosRefs = {};
         turnoDatos = {};
+
+        const miCiclo = {
+            id: ++cicloEscuchaSeq,
+            fecha: viewingDate,
+            turno: turno || activeTurno,
+            equipos: {},
+            listo: false
+        };
+        cicloEscucha = miCiclo;
+
+        // Indicador: si ya no hay red, wifi-off de inmediato; si no, spinner de
+        // sincronización mientras se refresca en segundo plano contra Firebase.
+        cargandoTurno = true;
+        timeoutSinEnlace = false;
+        estadoIndicadorConexion = (navigator.onLine === false || firebaseConectado === false) ? 'offline' : 'sync';
+        actualizarIndicadorConexion();
+        // Conexión mala/zombi: si en PD_ENLACE_TIMEOUT_MS no llega ningún snapshot
+        // válido, se pasa a offline (solo lectura) sin vaciar la vista.
+        timeoutEnlaceTimer = setTimeout(() => {
+            timeoutEnlaceTimer = null;
+            if (cicloEscucha !== miCiclo || miCiclo.listo) return;
+            timeoutSinEnlace = true;
+            marcarOfflineUI();
+        }, PD_ENLACE_TIMEOUT_MS);
 
         // Resetear las variables de pantalla ANTES de suscribir los listeners:
         // si Firebase dispara el callback síncrono con el valor cacheado, no queremos
@@ -7827,6 +8180,23 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
             if (headerDisplay) headerDisplay.innerHTML = '';
         }
 
+        // 1) Leer primero la caché local vigente (< 12 h) de cada equipo y pintarla
+        //    sin bloquear. La clave incluye equipo/fecha/turno, así que en la vista
+        //    de todos cada equipo aporta su propia copia sin pisar a los demás.
+        equiposAVisitar().forEach(team => {
+            miCiclo.equipos[team] = {
+                recibido: { aviones: false, techs: false, header: false },
+                copia: { aviones: [], techs: [], header: {} }
+            };
+            const cache = pdCacheLeer(team, viewingDate, activeTurno);
+            if (cache && pdCacheDatosValidos(cache)) {
+                llegaTurno(team, 'aviones', cache.aviones, { desdeCache: true });
+                llegaTurno(team, 'techs', cache.techs, { desdeCache: true });
+                llegaTurno(team, 'header', cache.header, { desdeCache: true });
+            }
+        });
+
+        // 2) Suscribir Firebase para revalidar (los datos frescos reemplazan la copia).
         equiposAVisitar().forEach(team => {
             const path = getBasePathDe(team);
             const refs = {
@@ -7835,18 +8205,19 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
                 header: ref(db, `${path}/header`)
             };
             turnosRefs[team] = refs;
-            turnoDatos[team] = { aviones: [], techs: [], header: {} };
+            if (!turnoDatos[team]) turnoDatos[team] = { aviones: [], techs: [], header: {} };
+            const idCiclo = miCiclo.id;
             unsubAviones.push(onValue(refs.aviones, (snapshot) => {
                 const viejo = (turnoDatos[team] || {}).aviones || [];
-                llegaTurno(team, 'aviones', snapshot.val() || []);
+                if (!recibirSnapshotTurno(team, 'aviones', snapshot, idCiclo)) return;
                 if (team !== currentTeam || vistaTodos) return;
-                animarTareasCompletadas(viejo, snapshot.val() || []);
+                animarTareasCompletadas(viejo, (turnoDatos[team] || {}).aviones || []);
             }, readErr));
             unsubTechs.push(onValue(refs.techs, (snapshot) => {
-                llegaTurno(team, 'techs', snapshot.val() || []);
+                recibirSnapshotTurno(team, 'techs', snapshot, idCiclo);
             }, readErr));
             unsubHeader.push(onValue(refs.header, (snapshot) => {
-                llegaTurno(team, 'header', snapshot.val() || {});
+                recibirSnapshotTurno(team, 'header', snapshot, idCiclo);
             }, readErr));
         });
 
@@ -7871,7 +8242,8 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
     // Llega un dato de uno de los turnos. En la vista de un equipo, el de pantalla
     // se copia tal cual a las variables de siempre (ahí viven todas las escrituras);
     // en la vista de todos solo se guarda en el mapa, que es de donde se pinta.
-    function llegaTurno(team, campo, valor) {
+    function llegaTurno(team, campo, valor, opciones) {
+        const desdeCache = !!(opciones && opciones.desdeCache);
         if (!turnoDatos[team]) turnoDatos[team] = { aviones: [], techs: [], header: {} };
         turnoDatos[team][campo] = (campo === 'techs') ? normalizeTechs(valor) : valor;
         const enPantalla = (team === currentTeam && !vistaTodos);
@@ -7884,7 +8256,7 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
                 // Actualizar códigos de rol desde el rol del día (sin bloquear la UI)
                 actualizarCodigosRolEnTurno();
             } else {
-                aplicarHeaderEquipo(team, valor || {});
+                aplicarHeaderEquipo(team, valor || {}, desdeCache);
                 return;
             }
         }
@@ -7907,7 +8279,6 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
             renderTechPills();
             if (campo === 'techs') updateTechFilterDropdown();
         }
-        ocultarSpinnerCarga();
     }
     // Avisa哪些 tareas se pasaron a "completadas" en otro equipo o en este mismo.
     // Es solo decoración: no toca los datos.
@@ -7941,7 +8312,7 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
     // La cabecera del turno de un equipo (nombre, fecha, estado, cierre). En la
     // vista de todos se llama para cada equipo, pero solo se pinta la del que
     // está en pantalla.
-    function aplicarHeaderEquipo(team, data) {
+    function aplicarHeaderEquipo(team, data, desdeCache) {
         if (vistaTodos) {
             // el header del equipo que se está gestionando en el panel importa
             // para saber si el turno está cerrado y mostrar el botón de reabrir
@@ -7951,9 +8322,10 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
                 actividadGrupoTitulo = (data || {}).actividadTitulo || actividadGrupoTitulo;
                 updateLockUI();
             }
-            ocultarSpinnerCarga(); hideSplash(); return;
+            hideSplash(); return;
         }
-        seguroCompartidas(publicarIndiceTareas);
+        // Pintar desde caché no publica el índice de tareas (eso solo se hace con datos frescos).
+        if (!desdeCache) seguroCompartidas(publicarIndiceTareas);
         shiftState.estado = data.estado || 'abierto';
         shiftState.cerradoPor = data.cerradoPor || '';
         actividadGrupoTitulo = data.actividadTitulo || '⭐ ACTIVIDADES EXTRA';
@@ -7983,7 +8355,6 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
          updateLockUI();
         render();
         renderGroupMessages();
-        ocultarSpinnerCarga();
         hideSplash(); // primeros datos recibidos: fin de la pantalla de carga
     }
 
@@ -8418,7 +8789,7 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
         }).catch(() => {});
     }
     function publicarIndiceTareas() {
-        if (!dataAttached || !currentTeam) return;
+        if (!dataAttached || !currentTeam || sinEnlaceReal()) return;
         podarIndice();
         const partes = String(viewingDate || '').split('-');
         if (partes.length !== 3) return;
@@ -8938,6 +9309,7 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
 
     function toggleLockShift() {
         if (!puedeLiderar()) return showConfirm('ABRIR O CERRAR EL TURNO ES DEL TEAM LEADER.', null);
+        if (sinEnlaceReal()) { checkLock(); return; } // sin red: solo lectura, con aviso
         if (shiftState.estado === 'cerrado') {
             if (shiftState.cerradoPor === myEmail || esSuper()) {
                 showConfirm("¿ABRIR TURNO? Otros líderes y técnicos podrán editar.", () => {
@@ -8957,7 +9329,7 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
          asegurarEquipoLigado();
          mostrarSpinnerCarga();
          // Transacción = Firebase revisa que nadie cambió el turno mientras guardabas
-         runTransaction(dbRefs.aviones, (current) => avionesData)
+         pdSeguimientoEscritura(runTransaction(dbRefs.aviones, (current) => avionesData), true)
              .then(() => { seguroCompartidas(publicarIndiceTareas); ocultarSpinnerCarga(); })
              .catch((e) => dbSet(dbRefs.aviones, avionesData, 'GUARDAR PROGRAMACIÓN')
                           .then(() => seguroCompartidas(publicarIndiceTareas))
@@ -10226,12 +10598,26 @@ async function showTechDetailsFromPanel(techName) {
         if (btnReset) btnReset.style.display = (currentViewMode !== 'default' || currentTechFilter) ? '' : 'none';
     }
 
+    // Un tango (o WP) mide 8: siempre empieza con T y, si viene incompleto, se
+    // rellena con ceros a la izquierda hasta llegar a 8. Ej.: 100AMN -> T0100AMN,
+    // AMN -> T0000AMN, T0100AMN queda igual. En un texto se buscan códigos de 8
+    // que empiecen con T y tengan al menos un dígito (para no confundir palabras).
+    const TANGO_RE = /T(?=[A-Z0-9]{7}(?![A-Z0-9]))(?=[A-Z0-9]{0,6}\d)[A-Z0-9]{7}/gi;
+    function completarTango(valor) {
+        const s = String(valor === null || valor === undefined ? '' : valor)
+            .toUpperCase().replace(/[^A-Z0-9]/g, '');
+        if (!s) return '';
+        if (s.length === 8) return s;
+        const cuerpo = (s.charAt(0) === 'T' ? s.slice(1) : s).slice(0, 7);
+        if (!cuerpo) return '';
+        return 'T' + cuerpo.padStart(7, '0');
+    }
+
     function handleTaskDescInput(inputElem, tangoElemId) {
         let val = inputElem.value;
-        const regex = /(T00[A-Z0-9]{5})/ig;
-        const matches = val.match(regex);
+        const matches = val.match(TANGO_RE);
         if (matches && matches.length > 0) {
-            const tangoCode = matches[matches.length - 1].toUpperCase();
+            const tangoCode = completarTango(matches[matches.length - 1]);
             const tangoInput = document.getElementById(tangoElemId);
             if (!tangoInput.value) { tangoInput.value = tangoCode; }
             inputElem.value = val.replace(new RegExp(`[\\[\\(]?${tangoCode}[\\]\\)]?`, 'i'), '').trim();
@@ -10301,12 +10687,16 @@ async function showTechDetailsFromPanel(techName) {
         if (val.length > 2) input.value = val.substring(0, 2) + '-' + val.substring(2, 5); else input.value = val;
     }
 
-    function autoFormatTango(input) {
+    function autoFormatTango(input, alSalir) {
         let val = input.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
-        if (val.length > 0 && !val.startsWith('T00')) {
-            val = val.replace(/^T0?0?/, ''); val = 'T00' + val; 
+        if (!alSalir) {
+            // Mientras se escribe solo se asegura la T inicial; los ceros se
+            // completan al salir para no bloquear el resto del código.
+            if (val && val.charAt(0) !== 'T') val = 'T' + val;
+            input.value = val.substring(0, 8);
+            return;
         }
-        input.value = val.substring(0, 8); 
+        input.value = completarTango(val);
     }
 
     async function handleTangoClick(tangoCode) {
@@ -11041,15 +11431,15 @@ async function showTechDetailsFromPanel(techName) {
     function saveAddAvion() {
         if(checkLock()) return;
         const reg = document.getElementById('add-ac-reg').value.toUpperCase().trim();
-        let wp = document.getElementById('add-ac-wp').value.toUpperCase().trim();
+        const wpRaw = document.getElementById('add-ac-wp').value.trim();
+        let wp = wpRaw ? completarTango(wpRaw) : '';
         const pos = document.getElementById('add-ac-pos').value.toUpperCase().trim();
         const start = document.getElementById('add-ac-start').value;
         const end = document.getElementById('add-ac-end').value;
         const comment = document.getElementById('add-ac-comment').value.toUpperCase().trim();
         
         if (!reg || reg.length !== 6) return showConfirm("LA MATRÍCULA DEBE ESTAR COMPLETA (EJ: CC-BGM)", null);
-        if (wp.length === 5 && !wp.startsWith('T00')) wp = 'T00' + wp;
-        if (wp && wp.length !== 8) return showConfirm("EL WP DEBE TENER 8 CARACTERES (EJ: T00RWT2F)", null);
+        if (wpRaw && wp.length !== 8) return showConfirm("EL WP DEBE TENER 8 CARACTERES (EJ: T0100AMN)", null);
 
         avionesData.push({ id: Date.now(), reg, isActivity: false, wp, pos, start, end, comment, tareas: [] });
         saveData(); closeModal('add-avion-modal');
@@ -11367,15 +11757,16 @@ async function showTechDetailsFromPanel(techName) {
     function wpTexto(valor) {
         return String(valor === null || valor === undefined ? '' : valor).trim().toUpperCase();
     }
-    // Un código de tarea o de WP son 8 letras o números. Maintenix los da con el
-    // prefijo T00; si vinieran sin él (5 caracteres) se completa, como hace
-    // saveAddAvion. Un código que no se puede dejar en 8 se avisa, no se inventa.
-    function wpCodigo(valor) {
+    // Un código de tarea o de WP mide 8: empieza con T y se completa con ceros
+    // a la izquierda si viniera más corto (100AMN -> T0100AMN, AMN -> T0000AMN),
+    // como hace saveAddAvion. Si ya tiene 8 se respeta. Un código que no se puede
+    // dejar en 8 se avisa, no se inventa.
+    function wpCodigo(valor, soloCompleto) {
         const s = wpRot(valor).toUpperCase().replace(/\s+/g, '');
         if (!s) return '';
-        if (s.length === 5) return 'T00' + s;
-        if (/^T00[A-Z0-9]{5}$/.test(s)) return s;
+        if (soloCompleto) return /^[A-Z0-9]{8}$/.test(s) ? s : '';
         if (/^[A-Z0-9]{8}$/.test(s)) return s;
+        if (/^[A-Z0-9]{1,7}$/.test(s)) return completarTango(s);
         return '';
     }
 
@@ -11434,7 +11825,7 @@ async function showTechDetailsFromPanel(techName) {
             if (col2.nombre >= 0 && col2.codigo >= 0 && col2.codigo !== col2.nombre) {
                 // Si en la fila de abajo ya hay un código, esa fila es de datos y
                 // el encabezado tenía un solo nivel. Si no, es la segunda fila.
-                const primera = wpCodigo(sub[col2.codigo]) ? h + 1 : h + 2;
+                const primera = wpCodigo(sub[col2.codigo], true) ? h + 1 : h + 2;
                 const p = wpPuntos(col2) + (primera === h + 2 ? 1 : 0);
                 if (p > puntos) { puntos = p; mejor = { primera: primera, col: col2 }; }
             }
@@ -11449,7 +11840,7 @@ async function showTechDetailsFromPanel(techName) {
         for (let r = 0; r < Math.min(20, filas.length); r++) {
             const f = filas[r] || [];
             let codigo = -1;
-            for (let c = 0; c < f.length; c++) if (wpCodigo(f[c])) { codigo = c; break; }
+            for (let c = 0; c < f.length; c++) if (wpCodigo(f[c], true)) { codigo = c; break; }
             if (codigo < 0) continue;
             // el título es la celda más larga de esa misma fila que no sea el código
             let nombre = -1, largo = 0;
@@ -11540,9 +11931,11 @@ async function showTechDetailsFromPanel(techName) {
         const mira = (texto) => {
             const s = wpRot(texto);
             const out = [];
-            const re = /T00[A-Z0-9]{5}/g;
-            let m;
-            while ((m = re.exec(s)) !== null) if (!deTareas[m[0]] && out.indexOf(m[0]) === -1) out.push(m[0]);
+            const hallados = s.match(TANGO_RE) || [];
+            hallados.forEach(m => {
+                const cod = m.toUpperCase();
+                if (!deTareas[cod] && out.indexOf(cod) === -1) out.push(cod);
+            });
             return out;
         };
         const hallados = [];
@@ -11573,6 +11966,10 @@ async function showTechDetailsFromPanel(techName) {
         if (vistaTodos) {
             if (!puedePanelEnTodos()) {
                 showConfirm('NO PUEDES CREAR AVIONES NI MANDAR TAREAS DESDE ESTA VISTA.', null);
+                return false;
+            }
+            if (sinEnlaceReal()) {
+                showToast('📡 SIN CONEXIÓN · MODO SOLO LECTURA: NO SE GUARDÓ NINGÚN CAMBIO');
                 return false;
             }
             return true;
@@ -11778,16 +12175,12 @@ async function showTechDetailsFromPanel(techName) {
         });
         wpRenderLista();
     }
-    // ¿Es el mismo código de WP? Se comparan como texto (agregando el T00 si
-    // viene de 5 letras) SIN exigir que sean 8. Un WP guardado a mano, o de una
-    // versión anterior, sigue siendo el mismo trabajo: si no se reconociera, la
-    // carga crearía un segundo avión con las mismas tareas.
+    // ¿Es el mismo código de WP? Se comparan ya completos a 8 (agregando la T y
+    // los ceros que falten) SIN exigir que sean 8 en el texto original. Un WP
+    // guardado a mano, o de una versión anterior, sigue siendo el mismo trabajo:
+    // si no se reconociera, la carga crearía un segundo avión con las mismas tareas.
     function wpMismoWp(a, b) {
-        const norm = (v) => {
-            const x = wpRot(v).toUpperCase().replace(/[^A-Z0-9]/g, '');
-            return x.length === 5 ? 'T00' + x : x;
-        };
-        const x = norm(a), y = norm(b);
+        const x = completarTango(wpRot(a)), y = completarTango(wpRot(b));
         return !!x && !!y && x === y;
     }
     // El código del WP ya cargado. Un WP es único por código: si ese tango ya
@@ -12114,7 +12507,7 @@ async function showTechDetailsFromPanel(techName) {
         if (wpModo === 'nuevo' && creaEn.length && !reutiliza) {
             // Mismas reglas que al agregar un avión a mano: es el mismo dato.
             if (!datos.reg || datos.reg.length !== 6) return showConfirm('LA MATRÍCULA DEBE ESTAR COMPLETA (EJ: CC-BGM).', null);
-            if (datos.wp && datos.wp.length !== 8) return showConfirm('EL WP DEBE TENER 8 CARACTERES (EJ: T00RWT2F).', null);
+            if (datos.wp && datos.wp.length !== 8) return showConfirm('EL WP DEBE TENER 8 CARACTERES (EJ: T0100AMN).', null);
         }
         // El resumen antes de escribir: mandar 20 tareas a tres equipos a ciegas
         // es la forma más fácil de equivocarse, y esto no tiene vuelta atrás.
@@ -12183,7 +12576,7 @@ async function showTechDetailsFromPanel(techName) {
                 throw new Error('EL TURNO DE ' + String(equipoNombre(team)).toUpperCase() + ' ESTÁ CERRADO POR ' + String(h.cerradoPor).toUpperCase());
             }
             let listaFinal = null;
-            return runTransaction(refAviones, (actual) => {
+            return pdSeguimientoEscritura(runTransaction(refAviones, (actual) => {
                 const lista = JSON.parse(JSON.stringify(actual || []));
                 wpReservarIds(lista);
                 let avion = datos.wp ? lista.find(a => !a.isActivity && wpMismoWp(a.wp, datos.wp)) : null;
@@ -12205,7 +12598,7 @@ async function showTechDetailsFromPanel(techName) {
                 });
                 listaFinal = lista;
                 return lista;
-            }).then(r => {
+            }), true).then(r => {
                 if (!r || !r.committed) throw new Error('OTRO TL GUARDÓ ESTE TURNO EN EL MISMO MOMENTO');
                 // el índice de tareas deja a la vista lo que se acaba de cargar,
                 // para que nadie más lo repita
@@ -12221,6 +12614,10 @@ async function showTechDetailsFromPanel(techName) {
         });
     }
     function wpEscribir(porDest, datos) {
+        if (sinEnlaceReal()) {
+            showToast('📡 SIN CONEXIÓN · MODO SOLO LECTURA: NO SE GUARDÓ NINGÚN CAMBIO');
+            return;
+        }
         wpIdsReiniciar();
         const errores = [];
         let directas = 0, enviadas = 0;
@@ -12263,6 +12660,7 @@ async function showTechDetailsFromPanel(techName) {
         });
         Promise.all(pendientes.map(p => p.catch(e => {
             const code = (e && e.code) || '';
+            if (String(code).indexOf('permission') > -1) pdCacheLimpiarTodo();
             errores.push(String((e && e.message) || e)
                 + (String(code).indexOf('permission') > -1
                     ? '\n   · Sin permiso de escritura en ese equipo. Si eres PLANNER y es el primer uso,\n     falta publicar las reglas nuevas en Firebase (REGLAS_FIREBASE.json).'
@@ -12492,11 +12890,11 @@ async function showTechDetailsFromPanel(techName) {
         const avion = avionEditable(editCurrentAvionId); if (!avion) return;
         if (!avion.isActivity) {
             const reg = document.getElementById('edit-ac-reg').value.toUpperCase().trim();
-            let wp = document.getElementById('edit-ac-wp').value.toUpperCase().trim();
+            const wpRaw = document.getElementById('edit-ac-wp').value.trim();
+            let wp = wpRaw ? completarTango(wpRaw) : '';
             
             if (!reg || reg.length !== 6) return showConfirm("LA MATRÍCULA DEBE ESTAR COMPLETA", null);
-            if (wp.length === 5 && !wp.startsWith('T00')) wp = 'T00' + wp;
-            if (wp && wp.length !== 8) return showConfirm("EL WP DEBE TENER 8 CARACTERES", null);
+            if (wpRaw && wp.length !== 8) return showConfirm("EL WP DEBE TENER 8 CARACTERES (EJ: T0100AMN)", null);
 
             avion.reg = reg; 
             avion.wp = wp; 
@@ -12709,7 +13107,7 @@ function openEditGroupTechs(groupTitle) {
                 const pos = (document.getElementById('add-task-avion-pos').value || '').trim().toUpperCase();
                 const start = (document.getElementById('add-task-avion-start').value || '').trim();
                 const end = (document.getElementById('add-task-avion-end').value || '').trim();
-                const wp = (document.getElementById('add-task-avion-wp').value || '').trim().toUpperCase();
+                const wp = completarTango(document.getElementById('add-task-avion-wp').value || '');
                 const nuevo = { id: Date.now(), reg: reg, pos: pos, start: start, end: end, wp: wp, comment: '', tareas: [] };
                 avionesData.push(nuevo);
                 avion = nuevo;
@@ -12722,11 +13120,12 @@ function openEditGroupTechs(groupTitle) {
         if(!avion.tareas) avion.tareas = [];
         // Bloqueado: se usan los valores de la tarea compartida, no lo que haya en el input.
         const desc = lock ? lock.desc : document.getElementById('add-task-desc').value.trim().toUpperCase();
-        let tango = lock ? lock.tango : document.getElementById('add-task-tango').value.trim().toUpperCase();
+        const tangoRaw = lock ? lock.tango : document.getElementById('add-task-tango').value.trim().toUpperCase();
+        const tango = tangoRaw ? completarTango(tangoRaw) : '';
         const comment = document.getElementById('add-task-comment').value.trim().toUpperCase();
         
         if (!desc) return showConfirm("INGRESA EL TÍTULO DE LA TAREA.", null);
-        if (tango && tango.length !== 8) return showConfirm("EL TANGO DEBE TENER 8 CARACTERES.", null);
+        if (tangoRaw && tango.length !== 8) return showConfirm("EL TANGO DEBE TENER 8 CARACTERES (EJ: T0100AMN).", null);
 
         const checkboxes = document.querySelectorAll('.add-task-techs-cb:checked');
         const techs = Array.from(checkboxes).map(cb => cb.value).join(' - ');
@@ -12905,8 +13304,9 @@ function openEditGroupTechs(groupTitle) {
         
         let tango = "";
         if (!avion.isActivity) {
-            tango = document.getElementById('edit-task-tango').value.trim().toUpperCase();
-            if (tango && tango.length !== 8) return showConfirm("EL TANGO DEBE TENER 8 CARACTERES.", null);
+            const tangoRaw = document.getElementById('edit-task-tango').value.trim().toUpperCase();
+            tango = tangoRaw ? completarTango(tangoRaw) : '';
+            if (tangoRaw && tango.length !== 8) return showConfirm("EL TANGO DEBE TENER 8 CARACTERES (EJ: T0100AMN).", null);
         }
         
         if (avion.isActivity) {

@@ -2,11 +2,13 @@
 // La app es un solo archivo (index.html) que se actualiza muy seguido, así que
 // la regla es: NUNCA servir una versión vieja de la app. Solo se cachean recursos
 // que no cambian (iconos, manifiesto) y se cachea "por respaldo" el HTML.
+// Los datos de Firebase (turnos, PD, tareas) NUNCA pasan por este caché: la
+// programación offline vive en pd_cache:* (localStorage) con su TTL de 12 h.
 //
 // Al publicar una versión nueva hay que subir el número de VERSION: eso borra
 // los cachés viejos y fuerza a los clientes a tomar los recursos nuevos.
 
-const VERSION = 'pd-v10';
+const VERSION = 'pd-v11';
 const CACHE_APP = `${VERSION}-app`;
 const CACHE_VENDOR = `${VERSION}-vendor`;
 
