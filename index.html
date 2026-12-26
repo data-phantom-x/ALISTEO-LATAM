@@ -5974,8 +5974,26 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
             setTimeout(() => { sp.style.display = 'none'; }, 400);
         }
     }
-    // P3 FIX: Solo se oculta cuando llegan datos del header (arriba). Fallback 15s para no quedar pegado si no hay datos.
-    setTimeout(() => { if(!splashHidden) console.warn('Splash fallback 15s'); hideSplash(); }, 15000);
+    // P3 FIX: Solo se oculta cuando llegan datos del header (arriba). Fallback 10s
+    // para no quedar pegado si no hay datos. Si a los 10 s la puerta aún no resolvió
+    // nada (arranque en frío sin red o auth lento), NO se oculta el splash a una
+    // pantalla en blanco: se intenta la concesión offline y, si no aplica, se
+    // muestra la pantalla SIN CONEXIÓN (evaluateGate la corrige al llegar los roles).
+    window.__pdModuloListo = true;
+    setTimeout(() => {
+        if (splashHidden) return;
+        console.warn('Splash fallback 10s');
+        try {
+            if (dataAttached) { hideSplash(); return; }
+            const bpModal = document.getElementById('bp-setup-modal');
+            if (bpModal && bpModal.style.display === 'block') { hideSplash(); return; }
+            const u = sessionUser();
+            if (u && pdGateEnEsperaDeRoles(u)) return;
+            pdMostrarSinConexionOffline();
+        } catch (e) {
+            try { pdMostrarSinConexionOffline(); } catch (e2) { hideSplash(); }
+        }
+    }, 10000);
 
     // ─── PANTALLA DE MANTENIMIENTO ────────────────────────────────────────
     // Reutiliza la pantalla de acceso: mismo lugar donde el personal ya sabe
@@ -14562,6 +14580,24 @@ function openEditGroupTechs(groupTitle) {
             console.warn('PWA: no se pudo registrar el service worker', err);
         });
     }
+    // Vigilante de arranque: si el módulo principal nunca cargó (p. ej. el SDK de
+    // Firebase ya no está en la caché del SW tras mucho tiempo sin uso), el splash
+    // quedaría girando para siempre. A los 20 s se avisa en vez de dejarlo pegado;
+    // si el módulo carga tarde, el aviso queda tapado cuando el splash se oculta.
+    setTimeout(function () {
+        if (window.__pdModuloListo) return;
+        var sp = document.getElementById('boot-splash');
+        if (!sp || sp.style.display === 'none') return;
+        if (document.getElementById('boot-sin-conexion-msg')) return;
+        var msg = document.createElement('div');
+        msg.id = 'boot-sin-conexion-msg';
+        msg.style.cssText = 'color:var(--surface);font-weight:700;font-size:13px;text-align:center;max-width:320px;line-height:1.5';
+        msg.innerHTML = 'NO SE PUDO CARGAR LA APP SIN CONEXIÓN.<br>ÁBRELA CON INTERNET UNA VEZ Y VUELVE A INTENTAR.<br>' +
+            '<button type="button" id="boot-reintentar" style="margin-top:10px;padding:10px 18px;border-radius:10px;border:0;font-weight:800;cursor:pointer">REINTENTAR</button>';
+        sp.appendChild(msg);
+        var btn = document.getElementById('boot-reintentar');
+        if (btn) btn.addEventListener('click', function () { location.reload(); });
+    }, 20000);
 </script>
 </body>
 </html>
