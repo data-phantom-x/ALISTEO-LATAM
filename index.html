@@ -5764,6 +5764,12 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
     window.addEventListener('online', () => {
         // Vuelve la red: sincronización normal (spinner) y re-suscripción fresca.
         pdCancelarGateOffline();
+        // Un <img> que falló sin red no se vuelve a pedir solo al reconectar:
+        // se re-piden los SVG propios (logos) para que reaparezcan sin recargar.
+        document.querySelectorAll('img[src$=".svg"]').forEach((img) => {
+            const src = img.getAttribute('src');
+            if (src) { img.removeAttribute('src'); img.src = src; }
+        });
         if (!dataAttached) { marcarSyncUI(); evaluateGate(); return; }
         estabaDesconectado = false;
         marcarSyncUI();

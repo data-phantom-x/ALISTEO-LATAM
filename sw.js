@@ -23,6 +23,8 @@ const PRECACHE = [
   './icons/favicon-20261020.png',
   './icons/share-ios.png?v=20261020',
   './favicon-20261020.ico',
+  './icons/alisteo-logo.svg',
+  './latam-airlines-logo.svg',
 ];
 
 // Todo lo que toca Firebase/Google NO se cachea ni se intercepta: son peticiones
@@ -125,12 +127,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Manifiesto e íconos propios: van por la red, pero se le pide al servidor que
+  // Manifiesto, iconos y logos SVG propios: van por la red, pero se les pide al servidor que
   // confirme (no-cache) para que un icono nuevo se vea en la PRIMERA visita y no
   //dependa de subir el VERSION. Son unos 34 KB, nada comparado con los 621 KB del
   // HTML que ya se descargan siempre.
   const esPropio = url.origin === self.location.origin
-    && (url.pathname.endsWith('/manifest.json') || url.pathname.includes('/icons/') || url.pathname.endsWith('/favicon-20261020.ico'));
+    && (url.pathname.endsWith('/manifest.json') || url.pathname.includes('/icons/') || url.pathname.endsWith('/favicon-20261020.ico') || url.pathname.endsWith('.svg'));
   if (esPropio) {
     event.respondWith(redPrimero(request, true));
     return;
