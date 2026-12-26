@@ -834,7 +834,7 @@
         .task-info { flex: 1; transition: all 0.3s ease; }
         
         .task-item.completed .task-desc,
-        .task-item.completed .tango-link { text-decoration: line-through; text-decoration-thickness: 1px; color: var(--text-muted); }
+        .task-item.completed .tango-link { text-decoration: none; color: var(--text-muted); }
         .task-item.completed .task-techs { text-decoration: none; color: var(--text-muted); }
         .task-item.completed .task-comment { text-decoration: none; color: var(--text-muted-light); }
         .task-desc { font-weight: 500; font-size: 0.94em; line-height: 1.3; color: var(--primary); letter-spacing: 0.05px; }
@@ -1809,8 +1809,8 @@
             
             .task-item.completed .task-desc,
             .task-item.completed .task-techs,
-            .task-item.completed .task-comment { opacity: 0.85 !important; text-decoration: line-through; color: var(--gray-400); }
-            .task-item.completed .tango-link { text-decoration: line-through; color: var(--gray-400); }
+            .task-item.completed .task-comment { opacity: 0.85 !important; text-decoration: none; color: var(--gray-400); }
+            .task-item.completed .tango-link { text-decoration: none; color: var(--gray-400); }
             .task-item.completed .status-toggle { -webkit-print-color-adjust: exact; print-color-adjust: exact; background-color: var(--gray-400) !important; border-color: var(--gray-400) !important; color: var(--surface) !important; }
             .status-toggle { margin-top: 0px; margin-right: 6px; width: 12px; min-width: 12px; height: 12px; min-height: 12px; font-size: 8px; border-width: 1px; position: static !important; margin: 0 6px 0 0 !important; }
             .task-desc { font-size: 1em; }
@@ -3266,7 +3266,7 @@
         if (!btn) return;
         const connected = sessionUser() || '';
         const alias = displayNameFor(connected) || 'USUARIO';
-        const superAdmin = isSuperAdmin(connected);
+        const superAdmin = !pdOfflineConcedido && isSuperAdmin(connected);
         if (panelAbierto) {
             const rol = rolDeUsuario(connected, currentTeam);
             const etiqueta = rol === 'super' ? 'SUPERVISOR' : rol === 'planner' ? 'PLANNER' : 'TEAM LEADER';
@@ -3328,7 +3328,7 @@
     // ve cada quien; agregar un rol es agregar una línea a ROLES_PODERES.
     // El super admin puede todo, aunque no tenga ningún rol en la base: sin este
     // atajo, cambiar estas funciones por poderes le quitaría el sistema de encima.
-    function esSuper() { return isSuperAdmin(sessionUser()); }
+    function esSuper() { return !pdOfflineConcedido && isSuperAdmin(sessionUser()); }
     
     
     function puedeLiderar()       { return esSuper() || puede(sessionUser(), POD_LIDER); }
@@ -3347,6 +3347,8 @@
     // El panel se abre con cualquiera de los poderes de trabajo. Adentro, cada
     // control se esconde si no corresponde.
     function puedePanel() {
+        // Arranque offline verificado: nunca habilita panel ni roles simulados.
+        if (pdOfflineConcedido) return false;
         return esSuper() || puede(sessionUser(), POD_LIDER) || puede(sessionUser(), POD_PLANIFICAR)
             || puede(sessionUser(), POD_ASIGNAR) || puede(sessionUser(), POD_TECNICOS);
     }
@@ -3355,6 +3357,7 @@
     // planner que además es simple usuario en el equipo que le aparece por
     // defecto se quedaría sin panel justo en la vista que inventó para trabajar.
     function puedePanelEnTodos() {
+        if (pdOfflineConcedido) return false;
         if (esSuper()) return true;
         return equiposDeUsuario(sessionUser()).some(t => equipoActivo(t)
             && (puede(sessionUser(), POD_LIDER, t) || puede(sessionUser(), POD_PLANIFICAR, t)
@@ -3681,6 +3684,8 @@
         return rolGlobalDe(user) === 'planner';
     }
     function equiposDeUsuario(user) {
+        // Arranque offline verificado: solo los equipos guardados en el permiso local.
+        if (pdOfflineConcedido && normalizeEmail(user) === pdOfflineUsuario) return pdOfflineEquipos.slice();
         if (isSuperAdmin(user) || esSupervisor(user) || esPlanner(user)) {
             const todos = allTeams().filter(t => equipoActivo(t));
             return todos.length ? ordenarEquipos(todos) : [EQUIPO_DEFECTO];
@@ -3705,6 +3710,7 @@
     // Incluye los desactivados, para poder volver a activarlos. El super admin
     // y el admin global: todos.
     function equiposDondeSoyAdmin(user) {
+        if (pdOfflineConcedido) return [];
         const u = user || sessionUser();
         if (isSuperAdmin(u) || adminGlobalDe(u)) return allTeams();
         const rec = (u && usuariosDB[userKeyFor(u)]) || {};
@@ -3713,7 +3719,7 @@
     }
     // ¿Tengo capacidad de ADMINISTRAR ese equipo concreto? (no importa que rol tenga)
     function soyAdminDe(user, team) {
-        if (!team) return false;
+        if (pdOfflineConcedido || !team) return false;
         const u = user || sessionUser();
         if (!u) return false;
         if (isSuperAdmin(u)) return true;
@@ -3808,6 +3814,7 @@
         resolveCurrentTeam();
         renderTeamSwitcher();
         actualizarTiraEquipos();
+        pdAuthRecordarContexto();
     }
     // Si al recargar los roles el usuario perdio el equipo que estaba viendo,
     // hay que cambiar de equipo Y volver a suscribir los datos del nuevo.
@@ -5365,15 +5372,369 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
     }
     function pdCacheLimpiarTodo() {
         pdCacheClaves().forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} });
+        pdAuthLocalLimpiar();
     }
+
+    // ─── PERMISO LOCAL DE ARRANQUE OFFLINE (SOLO LECTURA) ──────────────────
+    // Cuando una sesión ya fue validada contra Firebase (roles, super admins y
+    // mantenimiento al día), se guarda una huella mínima para poder abrir la app
+    // sin red. TTL corto (6 h), independiente del TTL de 12 h de la caché: si el
+    // permiso local venció, no se muestra nada aunque la copia siga viva.
+    // Solo restaura contexto de lectura (equipos, catálogo, última fecha/turno);
+    // nunca roles, panel admin ni escrituras. Se borra junto con pd_cache:* en
+    // logout, sin sesión/rol, permission_denied, mantenimiento o cambio de identidad.
+    const PD_AUTH_LOCAL_KEY = 'pd_auth_local';
+    const PD_AUTH_LOCAL_SCHEMA = 1;
+    const PD_AUTH_LOCAL_TTL_MS = 6 * 60 * 60 * 1000; // 6 horas
+    let pdOfflineConcedido = false;    // true solo tras conceder el arranque offline
+    let pdOfflineUsuario = '';         // correo al que pertenece la concesión
+    let pdOfflineEquipos = [];         // equipos que podía ver esa identidad
+    let pdOfflineGateTimer = null;
+    let pdOfflineGateVencido = false;  // pasó el plazo de gracia sin roles (red zombi)
+
+    function pdAuthLocalPayloadValido(p, ahora) {
+        if (!p || typeof p !== 'object' || Array.isArray(p) || p.schemaVersion !== PD_AUTH_LOCAL_SCHEMA) return false;
+        if (typeof p.savedAt !== 'number' || typeof p.expiresAt !== 'number') return false;
+        if (!isFinite(p.savedAt) || !isFinite(p.expiresAt)) return false;
+        if (typeof p.email !== 'string' || !normalizeEmail(p.email)) return false;
+        if (p.uid !== undefined && p.uid !== null && typeof p.uid !== 'string') return false;
+        if (!Array.isArray(p.equipos) || !p.equipos.every(t => typeof t === 'string' && t)) return false;
+        if (!p.catalogo || typeof p.catalogo !== 'object' || Array.isArray(p.catalogo)) return false;
+        if (p.currentTeam !== undefined && p.currentTeam !== null && typeof p.currentTeam !== 'string') return false;
+        if (typeof p.fecha !== 'string' || !p.fecha) return false;
+        if (typeof p.turno !== 'string' || !p.turno) return false;
+        // Expiración dura: nunca más de PD_AUTH_LOCAL_TTL_MS desde savedAt.
+        const limiteDuro = Math.min(p.expiresAt, p.savedAt + PD_AUTH_LOCAL_TTL_MS);
+        return ahora <= limiteDuro;
+    }
+    function pdAuthLocalLeerCrudo() {
+        try {
+            const raw = localStorage.getItem(PD_AUTH_LOCAL_KEY);
+            if (!raw) return null;
+            return JSON.parse(raw);
+        } catch (e) { return null; }
+    }
+    function pdAuthLocalLimpiar() {
+        try { localStorage.removeItem(PD_AUTH_LOCAL_KEY); } catch (e) {}
+    }
+    function pdAuthLocalEmail() {
+        const p = pdAuthLocalLeerCrudo();
+        return (p && typeof p.email === 'string') ? normalizeEmail(p.email) : '';
+    }
+    // ¿El permiso local guardado (si existe) pertenece a esta identidad? Ante
+    // correo o uid distintos se purga todo; si no hay permiso o está corrupto no
+    // se toca la caché (la expiración no es un cambio de identidad).
+    function pdAuthLocalMismaIdentidad(u) {
+        const p = pdAuthLocalLeerCrudo();
+        if (!p || typeof p !== 'object' || Array.isArray(p)) return true;
+        const correo = normalizeEmail(u);
+        if (typeof p.email === 'string' && normalizeEmail(p.email) && normalizeEmail(p.email) !== correo) return false;
+        const g = googleUser();
+        const uid = (g && g.uid) || '';
+        if (typeof p.uid === 'string' && p.uid && p.uid !== uid) return false;
+        return true;
+    }
+    function pdAuthLocalPurgar() {
+        try {
+            if (localStorage.getItem(PD_AUTH_LOCAL_KEY) === null) return;
+            const p = pdAuthLocalLeerCrudo();
+            if (!pdAuthLocalPayloadValido(p, Date.now())) pdAuthLocalLimpiar();
+        } catch (e) {}
+    }
+    // Devuelve el permiso local SOLO si es vigente y pertenece exactamente a la
+    // identidad restaurada por Firebase Auth (correo y uid). Si era de otra
+    // identidad, se borra todo lo local (no debe sobrevivir programación ajena).
+    function pdAuthLocalLeer(u) {
+        const correo = normalizeEmail(u);
+        if (!correo) return null;
+        const p = pdAuthLocalLeerCrudo();
+        if (!pdAuthLocalPayloadValido(p, Date.now())) { pdAuthLocalLimpiar(); return null; }
+        const g = googleUser();
+        const uid = (g && g.uid) || '';
+        if (normalizeEmail(p.email) !== correo || (p.uid && p.uid !== uid)) {
+            pdCacheLimpiarTodo();
+            return null;
+        }
+        return p;
+    }
+    function pdAuthLocalGuardar(u) {
+        try {
+            const correo = normalizeEmail(u);
+            if (!correo) return false;
+            const g = googleUser();
+            const uid = (g && g.uid) || '';
+            const rec = usuariosDB[userKeyFor(correo)] || {};
+            const catalogo = {};
+            Object.keys(equiposCatalogo || {}).forEach(t => {
+                const e = equiposCatalogo[t] || {};
+                catalogo[t] = {
+                    nombre: typeof e.nombre === 'string' ? e.nombre : '',
+                    activo: e.activo !== false,
+                    orden: typeof e.orden === 'number' ? e.orden : 99
+                };
+            });
+            const ahora = Date.now();
+            const payload = {
+                schemaVersion: PD_AUTH_LOCAL_SCHEMA,
+                savedAt: ahora,
+                expiresAt: ahora + PD_AUTH_LOCAL_TTL_MS,
+                email: correo,
+                uid: uid,
+                nombre: typeof rec.nombre === 'string' ? rec.nombre : '',
+                currentTeam: currentTeam || '',
+                vistaTodos: !!vistaTodos,
+                equipos: equiposDeUsuario(correo).slice(),
+                catalogo: catalogo,
+                fecha: String(viewingDate || ''),
+                turno: String(activeTurno || '')
+            };
+            if (!payload.fecha || !payload.turno) return false;
+            localStorage.setItem(PD_AUTH_LOCAL_KEY, JSON.stringify(payload));
+            return true;
+        } catch (e) { return false; }
+    }
+    // Refresca el permiso local cuando cambia el contexto de lectura (equipo,
+    // fecha, turno) y siempre con enlace real; durante una concesión offline no
+    // se toca (no se extiende el permiso sin revalidar contra Firebase).
+    function pdAuthRecordarContexto() {
+        if (pdOfflineConcedido || !dataAttached) return;
+        const u = sessionUser();
+        if (!u) return;
+        if (!superAdminsListo || !usuariosLoaded) return;
+        if (mantenimientoActivo && !isSuperAdmin(u)) return;
+        if (!hayEnlaceReal()) return;
+        pdAuthLocalGuardar(u);
+    }
+    function pdCacheTurnoDeClave(turnoKey) {
+        const conocidos = ['Turno Día', 'Turno Tarde', 'Turno Noche'];
+        const hallado = conocidos.find(t => t.replace(/\s+/g, '_') === turnoKey);
+        return hallado || String(turnoKey || '').replace(/_/g, ' ');
+    }
+    // Busca la entrada pd_cache vigente más reciente entre los equipos dados.
+    // filtro opcional: { fecha, turno }. Devuelve { team, fecha, turno, savedAt } o null.
+    function pdCacheBuscar(equipos, filtro) {
+        const lista = (equipos || []).filter(t => typeof t === 'string' && t);
+        if (!lista.length) return null;
+        const prefijos = {};
+        lista.forEach(t => { prefijos[PD_CACHE_PREFIX + sanitizeTeamId(t) + ':'] = t; });
+        const prefijosLista = Object.keys(prefijos);
+        const ahora = Date.now();
+        const filtroFecha = filtro && filtro.fecha ? String(filtro.fecha) : '';
+        const filtroTurnoKey = filtro && filtro.turno ? String(filtro.turno).replace(/\s+/g, '_') : '';
+        let mejor = null;
+        pdCacheClaves().forEach((k) => {
+            let team = null;
+            let pref = '';
+            for (let i = 0; i < prefijosLista.length; i++) {
+                if (k.indexOf(prefijosLista[i]) === 0) { pref = prefijosLista[i]; team = prefijos[pref]; break; }
+            }
+            if (!team) return;
+            const resto = k.slice(pref.length);
+            const corte = resto.indexOf(':');
+            if (corte <= 0) return;
+            const fecha = resto.slice(0, corte);
+            const turnoKey = resto.slice(corte + 1);
+            if (filtroFecha && fecha !== filtroFecha) return;
+            if (filtroTurnoKey && turnoKey !== filtroTurnoKey) return;
+            let p = null;
+            try { p = JSON.parse(localStorage.getItem(k)); } catch (e) { p = null; }
+            if (!pdCachePayloadVigente(p, ahora)) return;
+            if (!mejor || p.savedAt > mejor.savedAt) {
+                mejor = {
+                    team: team,
+                    fecha: fecha,
+                    turno: (filtro && filtro.turno) ? String(filtro.turno) : pdCacheTurnoDeClave(turnoKey),
+                    savedAt: p.savedAt
+                };
+            }
+        });
+        return mejor;
+    }
+    function pdAuthEquiposActivos(rec) {
+        const cat = (rec && rec.catalogo) || {};
+        return ((rec && rec.equipos) || []).filter(t => {
+            const e = cat[t];
+            return !e || e.activo !== false;
+        });
+    }
+    function pdCancelarGateOffline() {
+        if (pdOfflineGateTimer) { clearTimeout(pdOfflineGateTimer); pdOfflineGateTimer = null; }
+        pdOfflineGateVencido = false;
+    }
+    function pdOfflineReset() {
+        pdOfflineConcedido = false;
+        pdOfflineUsuario = '';
+        pdOfflineEquipos = [];
+        pdCancelarGateOffline();
+    }
+    function pdProgramarGateOffline() {
+        if (pdOfflineGateTimer || pdOfflineGateVencido || pdOfflineConcedido) return;
+        if (navigator.onLine === false) return; // ya sabemos que no hay red: no hay que esperar
+        pdOfflineGateTimer = setTimeout(() => {
+            pdOfflineGateTimer = null;
+            pdOfflineGateVencido = true;
+            evaluateGate();
+        }, PD_ENLACE_TIMEOUT_MS);
+    }
+    // Entra en modo SOLO LECTURA con la copia local: contexto mínimo + caché.
+    // No hidrata roles ni activa panel/admin; hayEnlaceReal() queda en false
+    // mientras pdOfflineConcedido sea true, así que todas las guardas de
+    // escritura siguen bloqueando aunque navigator.onLine mienta.
+    function pdConcederAccesoOffline(u, rec) {
+        pdCancelarGateOffline();
+        const correo = normalizeEmail(u);
+        const cat = {};
+        Object.keys(rec.catalogo || {}).forEach(t => {
+            const e = rec.catalogo[t] || {};
+            cat[t] = {
+                nombre: typeof e.nombre === 'string' ? e.nombre : '',
+                activo: e.activo !== false,
+                orden: typeof e.orden === 'number' ? e.orden : 99
+            };
+        });
+        equiposCatalogo = cat;
+        equiposFicha = {};
+        pdOfflineUsuario = correo;
+        pdOfflineEquipos = rec.equipos.slice();
+        pdOfflineConcedido = true;
+
+        // Identidad mínima para mostrar el nombre (sin roles ni poderes). Si los
+        // roles REALES ya llegaron (p. ej. falta la lista de super admins), se
+        // conservan tal cual: nunca se simulan, y la puerta los reusa al reconectar.
+        if (!usuariosLoaded) {
+            usuariosDB = {};
+            nodoRealDe = {};
+            usuariosDB[correo] = { email: correo, nombre: typeof rec.nombre === 'string' ? rec.nombre : '', roles: {} };
+        }
+
+        const activos = pdOfflineEquipos.filter(equipoActivo);
+        let foco = (rec.currentTeam && activos.indexOf(rec.currentTeam) !== -1)
+            ? rec.currentTeam
+            : (activos[0] || pdOfflineEquipos[0] || rec.currentTeam || EQUIPO_DEFECTO);
+        vistaTodos = !!rec.vistaTodos && activos.length > 1;
+
+        // Preferir la última fecha/turno vistos si tienen caché vigente; si no,
+        // la copia vigente más reciente (así siempre se muestra algo si existe).
+        let elegido = pdCacheBuscar([foco], { fecha: rec.fecha, turno: rec.turno })
+            || (vistaTodos ? pdCacheBuscar(activos, { fecha: rec.fecha, turno: rec.turno }) : null)
+            || pdCacheBuscar([foco])
+            || pdCacheBuscar(activos);
+        if (elegido) {
+            foco = elegido.team;
+            viewingDate = elegido.fecha;
+            activeTurno = elegido.turno;
+        } else {
+            viewingDate = rec.fecha || viewingDate;
+            activeTurno = rec.turno || activeTurno;
+        }
+        currentTeam = foco;
+        try { localStorage.setItem(LS_EQUIPO, currentTeam); } catch (e) {}
+        try {
+            if (vistaTodos) localStorage.setItem(LS_TODOS, '1');
+            else localStorage.removeItem(LS_TODOS);
+        } catch (e) {}
+        try { localStorage.setItem('latam_active_turno', activeTurno); } catch (e) {}
+        const selFecha = document.getElementById('global-date-select');
+        if (selFecha) selFecha.value = viewingDate;
+        const selTurno = document.getElementById('global-turno-select');
+        if (selTurno) selTurno.value = activeTurno;
+        updateViewActionsUI();
+
+        // Sin panel, sin admin, sin escrituras: solo lectura con la copia local.
+        closeBpSetupModal();
+        limpiarPantallaMantenimiento();
+        const overlay = document.getElementById('login-obligatorio');
+        if (overlay) overlay.style.display = 'none';
+        const btnLogout = document.getElementById('btn-logout');
+        if (btnLogout) btnLogout.style.display = 'inline-flex';
+        if (!dataAttached) attachData();
+        myEmail = u;
+        updateTeamSwitcher();
+        syncRoleArrays();
+        deactivateLeaderUI();   // deja updateUserButton + render + panel cerrado
+        updateAdminUI();
+        // Enlace no confirmado: wifi-off + solo lectura hasta que Firebase revalide.
+        if (navigator.onLine === false) estabaDesconectado = true;
+        timeoutSinEnlace = true;
+        marcarOfflineUI();
+        hideSplash();
+    }
+    // Sin red y sin permiso local/copia utilizable: pantalla clara en vez de
+    // quedar en blanco esperando roles que no van a llegar.
+    function pdMostrarSinConexionOffline() {
+        const overlay = document.getElementById('login-obligatorio');
+        if (!overlay) return;
+        const tituloActual = document.getElementById('login-card-title');
+        if (overlay.style.display === 'flex' && tituloActual && tituloActual.innerText === 'SIN CONEXIÓN') return;
+        closeBpSetupModal();
+        limpiarPantallaMantenimiento();
+        detachData();
+        deactivateLeaderUI();
+        const g = document.getElementById('login-google-btn');
+        const gs = document.getElementById('login-google-sub');
+        if (g) g.style.display = 'none';
+        if (gs) gs.style.display = 'none';
+        const btnLogout = document.getElementById('btn-logout');
+        if (btnLogout) btnLogout.style.display = 'none';
+        const t = document.getElementById('login-card-title');
+        const s = document.getElementById('login-sub');
+        const err = document.getElementById('login-error-msg');
+        if (t) t.innerText = 'SIN CONEXIÓN';
+        if (s) s.innerText = 'NO SE PUDO VERIFICAR TU ACCESO';
+        if (err) err.innerText = 'NO HAY COPIA LOCAL DISPONIBLE PARA VER SIN CONEXIÓN. CONÉCTATE A INTERNET PARA CONTINUAR.';
+        overlay.style.display = 'flex';
+        document.title = 'Sin conexión · Programación Diaria';
+        hideSplash();
+    }
+    // Decide si la puerta espera roles (con fallback offline por permiso local).
+    // Devuelve true siempre: quien llama debe hacer return.
+    function pdGateEnEsperaDeRoles(u) {
+        // Mantenimiento ya conocido: manda sobre cualquier espera o concesión
+        // offline, incluso si la lista de super admins aún no llegó. Un super
+        // admin verá el aviso hasta que la lista arribe y pase como autorizado.
+        if (mantenimientoActivo && !isSuperAdmin(u)) {
+            pdOfflineReset();
+            pdCacheLimpiarTodo();
+            mostrarPantallaMantenimiento();
+            return true;
+        }
+        if (pdOfflineConcedido) { pdProgramarGateOffline(); return true; }
+        const offlineConfirmado = navigator.onLine === false || pdOfflineGateVencido;
+        if (offlineConfirmado) {
+            const rec = pdAuthLocalLeer(u);
+            if (rec && pdCacheBuscar(pdAuthEquiposActivos(rec))) {
+                pdConcederAccesoOffline(u, rec);
+                return true;
+            }
+            pdMostrarSinConexionOffline();
+            // Reintento suave por si los roles llegan tarde (red muy lenta/zombi).
+            if (!gateRolesTimer) gateRolesTimer = setTimeout(() => { gateRolesTimer = null; evaluateGate(); }, 2500);
+            return true;
+        }
+        pdProgramarGateOffline();
+        if (!gateRolesTimer) gateRolesTimer = setTimeout(() => { gateRolesTimer = null; evaluateGate(); }, 2500);
+        return true;
+    }
+
     // Purga al arrancar: entradas vencidas (> 12 h), corruptas o de esquema viejo.
     pdCachePurgar();
+    pdAuthLocalPurgar();
 
     onAuthStateChanged(auth, (user) => {
         const anterior = sesionVigente;
         sesionVigente = (user && user.email) || '';
         // Si había sesión y cambió o se cerró, la caché local ya no es válida.
-        if (anterior && anterior !== sesionVigente) pdCacheLimpiarTodo();
+        if (anterior && anterior !== sesionVigente) {
+            pdOfflineReset();
+            pdCacheLimpiarTodo();
+        // Si el permiso local guardado pertenece a otra identidad (p. ej. la sesión
+        // cambió en otra pestaña antes de recargar), tampoco sirve.
+        } else if (sesionVigente && !pdAuthLocalMismaIdentidad(sesionVigente)) {
+            pdOfflineReset();
+            pdCacheLimpiarTodo();
+        } else if (!sesionVigente) {
+            pdOfflineReset();
+        }
         subscribeRoles(); // nueva identidad → re-suscribir roles con permisos reales
         evaluateGate();
     });
@@ -5390,20 +5751,24 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) return;
         sincronizarSesion();
+        pdAuthRecordarContexto();
         if (dataAttached && (estabaDesconectado || timeoutSinEnlace)) {
             estabaDesconectado = false;
             timeoutSinEnlace = false;
             marcarSyncUI();
             detachData(); attachData();
+            if (pdOfflineConcedido) evaluateGate();
         }
     });
     window.addEventListener('focus', sincronizarSesion);
     window.addEventListener('online', () => {
         // Vuelve la red: sincronización normal (spinner) y re-suscripción fresca.
-        if (!dataAttached) { marcarSyncUI(); return; }
+        pdCancelarGateOffline();
+        if (!dataAttached) { marcarSyncUI(); evaluateGate(); return; }
         estabaDesconectado = false;
         marcarSyncUI();
         detachData(); attachData();
+        if (pdOfflineConcedido) evaluateGate();
     });
     window.addEventListener('offline', () => {
         // Sin red: la vista queda como está (solo lectura) y el indicador pasa a wifi-off.
@@ -5514,7 +5879,9 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
         return navigator.onLine === false || firebaseConectado === false;
     }
     function hayEnlaceReal() {
-        return !enlaceDesconectado() && !timeoutSinEnlace;
+        // Una concesión de arranque offline es solo lectura hasta que Firebase
+        // revalide la identidad: nunca cuenta como enlace real para escribir.
+        return !pdOfflineConcedido && !enlaceDesconectado() && !timeoutSinEnlace;
     }
     function sinEnlaceReal() { return !hayEnlaceReal(); }
 
@@ -5678,8 +6045,7 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
         // del resto, y sin ella no se puede decidir a quién se deja pasar. Se espera
         // corto y se reintenta, como con los roles.
         if (u && !superAdminsListo) {
-            if (!gateRolesTimer) gateRolesTimer = setTimeout(() => { gateRolesTimer = null; evaluateGate(); }, 2500);
-            return;
+            if (pdGateEnEsperaDeRoles(u)) return;
         }
 
         // ═══ MANTENIMIENTO ═══
@@ -5688,18 +6054,23 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
         // porque en mantenimiento la lista de usuarios también está bloqueada y
         // esperarla dejaría al personal mirando la pantalla de carga.
         if (mantenimientoActivo && !(u && isSuperAdmin(u))) {
+            pdOfflineReset();
+            // En mantenimiento tampoco debe quedar copia local para un arranque offline.
+            pdCacheLimpiarTodo();
             mostrarPantallaMantenimiento();
             return;
         }
 
         if (u && !usuariosLoaded) {
-            // roles aún cargando: espera breve y reintenta (sin parpadeos ni bloqueos falsos)
-            if (!gateRolesTimer) gateRolesTimer = setTimeout(() => { gateRolesTimer = null; evaluateGate(); }, 2500);
-            return;
+            if (pdGateEnEsperaDeRoles(u)) return;
         }
+        pdCancelarGateOffline();
         if (gateRolesTimer) { clearTimeout(gateRolesTimer); gateRolesTimer = null; }
 
         if (u && canLogin(u)) {
+            // Acceso real confirmado: termina cualquier concesión de arranque offline.
+            const veniaDeOffline = pdOfflineConcedido;
+            pdOfflineReset();
             // La sesion puede venir restaurada (compartida con la otra app) sin pasar por el boton:
             // hay que asegurar el indice de uids o las reglas no dareian permisos.
             const g = googleUser();
@@ -5725,6 +6096,8 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
             closeBpSetupModal();
             limpiarPantallaMantenimiento();
             overlay.style.display = 'none';
+            // Si veníamos de una concesión offline, re-suscribir con los equipos reales.
+            if (veniaDeOffline && dataAttached) detachData();
             attachData();
             myEmail = u;
             updateTeamSwitcher();
@@ -5745,10 +6118,13 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
             }
             updateAdminUI();
             if (btnLogout) btnLogout.style.display = 'inline-flex';
+            // Permiso local para el próximo arranque sin red (solo tras pasar BP).
+            pdAuthLocalGuardar(u);
             return; // la pantalla de carga se retira sola al llegar los primeros datos
         }
 
         // Sin sesión válida → pantalla de acceso con Google
+        pdOfflineReset();
         closeBpSetupModal();
         limpiarPantallaMantenimiento();
         detachData();
@@ -5824,7 +6200,7 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
     // CORREO de Google, asi que comparar uno contra otro nunca daba true: por eso antes
     // ningun admin de equipo era reconocido y solo entraba el super admin.
     function administraAlgunEquipo(user) {
-        if (!user) return false;
+        if (pdOfflineConcedido || !user) return false;
         if (isSuperAdmin(user) || adminGlobalDe(user)) return true;
         const rec = usuariosDB[userKeyFor(user)] || {};
         return Object.keys(rec.roles || {}).some(t => puede(user, 'administrar', t));
@@ -5832,14 +6208,14 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
     // El panel se abre con el flag ADMIN, no con ser líder. Un admin que es además admin
     // (sin ser TL) también entra a administrar: para el turno ya existe su propio permiso.
     function isAdminUser() {
-        return !!myEmail && administraAlgunEquipo(myEmail);
+        return !pdOfflineConcedido && !!myEmail && administraAlgunEquipo(myEmail);
     }
 
     function updateAdminUI() {
         const btn = document.getElementById('btn-admin');
         if (btn) btn.style.display = isAdminUser() ? 'inline-flex' : 'none';
         const mantoTab = document.getElementById('admin-tab-manto-btn');
-        if (mantoTab) mantoTab.style.display = isSuperAdmin(sessionUser()) ? '' : 'none';
+        if (mantoTab) mantoTab.style.display = (!pdOfflineConcedido && isSuperAdmin(sessionUser())) ? '' : 'none';
         updateMantenimientoUI();
         updateRolVivoAdminCard();
     }
@@ -5890,6 +6266,7 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
     }
 
     function puedeConfigurarRolVivo() {
+        if (pdOfflineConcedido) return false;
         const u = sessionUser();
         return isSuperAdmin(u) || adminGlobalDe(u) || administraAlgunEquipo(u);
     }
@@ -6088,7 +6465,7 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
         const nota = document.getElementById('admin-mantenimiento-nota');
         // La tarjeta NO existe para un admin de equipo: el mantenimiento es una
         // decisión de sistema y solo el super admin puede tomarla.
-        const puede = isSuperAdmin(sessionUser());
+        const puede = !pdOfflineConcedido && isSuperAdmin(sessionUser());
         if (card) card.style.display = puede ? 'block' : 'none';
         if (!puede) return;
         const hora = horaMantenimiento(mantenimientoDesde);
@@ -6279,8 +6656,9 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
     function readErr(err) {
         console.error('FIREBASE READ ERROR', err);
         if ((err.code || '').includes('permission')) {
-            // Sesión caída o rol revocado: nada de caché local; evaluateGate decide
-            // si corresponde volver al login o si el usuario sigue autorizado.
+            // Sesión caída, mantenimiento o rol revocado: nada de caché local ni
+            // concesión offline; evaluateGate decide si volver al login o mantenimiento.
+            pdOfflineReset();
             pdCacheLimpiarTodo();
             evaluateGate();
         }
@@ -8238,6 +8616,7 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
         actualizarTiraEquipos();
         updateRolSyncButton();
         updateTopBarTheme();
+        pdAuthRecordarContexto();
     }
     // Llega un dato de uno de los turnos. En la vista de un equipo, el de pantalla
     // se copia tal cual a las variables de siempre (ahí viven todas las escrituras);
