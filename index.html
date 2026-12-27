@@ -837,6 +837,32 @@
         .task-item.completed .tango-link { text-decoration: none; color: var(--text-muted); }
         .task-item.completed .task-techs { text-decoration: none; color: var(--text-muted); }
         .task-item.completed .task-comment { text-decoration: none; color: var(--text-muted-light); }
+        /* ─── MIS CÓDIGOS DE BARRAS ─── */
+        #btn-codigos svg { display: block; }
+        .codigos-card { max-width: 480px; text-align: center; position: relative; padding: 14px 18px 10px; }
+        #codigos-card.vista-pin { width: min(300px, 94vw); }
+        #codigos-card.vista-barcode { width: min(480px, 94vw); }
+        #codigos-card.vista-editor { width: min(380px, 94vw); }
+        .codigos-etiqueta { font-size: 13px; font-weight: 900; letter-spacing: 2px; color: var(--primary); min-height: 18px; margin: 2px 40px 10px; text-transform: uppercase; }
+        .codigos-area { min-height: 176px; display: flex; align-items: center; justify-content: center; cursor: pointer; border-radius: 10px; padding: 6px; }
+        .codigos-area svg { width: 100%; height: auto; max-height: 190px; }
+        .codigos-area:active { background: var(--surface-soft); }
+        .codigos-area, .codigos-etiqueta, .codigos-icono, .codigos-chip { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+        .codigos-area { touch-action: manipulation; }
+        .codigos-vacio { width: 100%; height: 150px; border: 2px dashed var(--border); border-radius: 10px; }
+        .codigos-icono { position: absolute; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--primary); font-size: 15px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0; z-index: 2; }
+        .codigos-cerrar { top: 10px; right: 10px; }
+        .codigos-editar { top: 10px; left: 10px; }
+        .codigos-pin-titulo { font-size: 12px; font-weight: 900; letter-spacing: 2px; color: var(--primary); margin: 0 0 10px; }
+        .codigos-pin-puntos { display: flex; gap: 10px; justify-content: center; margin-bottom: 8px; min-height: 12px; }
+        .codigos-pin-puntos span { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--primary); }
+        .codigos-pin-puntos span.lleno { background: var(--primary); }
+        .codigos-pin-msg { font-size: 10px; font-weight: 700; color: var(--danger); margin-bottom: 0; }
+        .codigos-olvidado { margin-top: 8px; background: none; border: 0; color: var(--text-muted); font-size: 10px; font-weight: 700; text-decoration: underline; cursor: pointer; }
+        .codigos-chips { display: flex; gap: 8px; justify-content: center; margin-bottom: 12px; }
+        .codigos-chip { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); font-weight: 900; color: var(--primary); cursor: pointer; }
+        .codigos-chip.activo { background: var(--primary); color: #fff; border-color: var(--primary); }
+        .codigos-campo { width: 100%; margin-bottom: 10px; text-transform: none; }
         .task-desc { font-weight: 500; font-size: 0.94em; line-height: 1.3; color: var(--primary); letter-spacing: 0.05px; }
         .task-techs {
             display: inline-flex; align-items: center; gap: 3px; font-size: 0.74em; font-weight: 700;
@@ -2126,6 +2152,7 @@
                 <button type="button" id="btn-logout" class="btn-danger-outline" onclick="logoutFull()" style="width:28px; min-width:28px; padding:0; display:none; font-size:14px; flex:none;">✖</button>
                 <button type="button" id="top-install-btn" class="btn-outline no-print" onclick="instalarPwaTop()" title="Instalar ALISTEO" style="display:none; width:28px; min-width:28px; padding:0; font-size:14px; flex:none;">📲</button>
                 <button class="btn-outline" onclick="abrirDialogoImpresion()" title="Imprimir" style="width:28px; min-width:28px; padding:0; font-size:14px; flex:none;">🖨️</button>
+                <button type="button" id="btn-codigos" class="btn-outline" onclick="abrirCodigosPropios()" title="Mis códigos de barras" style="display:none; width:28px; min-width:28px; padding:0; flex:none; align-items:center; justify-content:center;"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="2.5" y="4" width="2" height="16"/><rect x="5.8" y="4" width="1" height="16"/><rect x="7.6" y="4" width="2.6" height="16"/><rect x="11" y="4" width="1" height="16"/><rect x="12.8" y="4" width="1.8" height="16"/><rect x="15.4" y="4" width="1" height="16"/><rect x="17.2" y="4" width="2.8" height="16"/></svg></button>
                 <button type="button" id="btn-admin" class="btn-outline" onclick="openAdminModal()" title="Administrar usuarios autorizados" style="display:none; padding:0 10px; font-size:10px;">⚙ ADMIN</button>
             </div>
         </div>
@@ -2358,6 +2385,37 @@
     <div class="modal-footer">
       <button class="btn-outline btn-modal-action" onclick="closeBpSetupModal(); logoutFull()">CANCELAR Y SALIR</button>
       <button class="btn-leader btn-modal-action" id="bp-setup-save-btn" onclick="saveBpSetup()" disabled>GUARDAR Y ENTRAR</button>
+    </div>
+  </div>
+</div>
+
+<div id="codigos-modal" class="modal no-print" style="z-index: 1600;">
+  <div class="modal-content codigos-card vista-pin" id="codigos-card">
+    <button type="button" class="codigos-icono codigos-cerrar" id="codigos-cerrar" title="Cerrar">✖</button>
+    <div id="codigos-pin-view">
+      <div class="codigos-pin-titulo" id="codigos-pin-titulo">INGRESA TU PIN</div>
+      <div class="codigos-pin-puntos" id="codigos-pin-puntos"><span></span><span></span><span></span><span></span></div>
+      <div class="codigos-pin-msg" id="codigos-pin-msg"></div>
+      <input type="text" id="codigos-pin-input" name="codigos-pin" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-1p-ignore="true" data-lpignore="true" data-bwignore="true" maxlength="4" aria-label="PIN" style="position:absolute;opacity:0;width:1px;height:1px;pointer-events:none;">
+      <button type="button" class="codigos-olvidado" id="codigos-olvidado">OLVIDÉ MI PIN</button>
+    </div>
+    <div id="codigos-barcode-view" style="display:none;">
+      <div class="codigos-etiqueta" id="codigos-etiqueta"></div>
+      <div class="codigos-area" id="codigos-area" title="Toca para alternar">
+        <svg id="codigos-svg" style="max-width:100%;height:auto;"></svg>
+        <div class="codigos-vacio" id="codigos-vacio" style="display:none;"></div>
+        <div id="codigos-fallback" style="display:none;font-family:monospace;font-size:15px;font-weight:700;word-break:break-all;"></div>
+      </div>
+      <button type="button" class="codigos-icono codigos-editar" id="codigos-editar" title="Editar">✎</button>
+    </div>
+    <div id="codigos-editor-view" style="display:none;text-align:left;">
+      <div class="codigos-chips" id="codigos-chips"></div>
+      <input type="text" id="codigos-edit-etiqueta" class="codigos-campo" maxlength="24" placeholder="ETIQUETA" autocomplete="off">
+      <input type="text" id="codigos-edit-valor" class="codigos-campo" placeholder="VALOR DEL CÓDIGO" autocomplete="off" data-1p-ignore="true" data-lpignore="true" data-bwignore="true">
+      <div class="modal-footer">
+        <button type="button" class="btn-outline btn-modal-action" id="codigos-edit-cancelar">CANCELAR</button>
+        <button type="button" class="btn-leader btn-modal-action" id="codigos-edit-guardar">GUARDAR</button>
+      </div>
     </div>
   </div>
 </div>
@@ -3055,6 +3113,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" onerror="this.onerror=null;this.src='https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js'"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js" onerror="this.onerror=null;this.src='https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js'"></script>
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-app.js";
     import { getDatabase, ref, set, update, get, remove, onValue, runTransaction } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
@@ -3276,6 +3335,7 @@
             btn.innerText = `👤 ${alias}`;
             btn.title = connected ? `CONECTADO: ${alias}` : '';
         }
+        pdActualizarBotonCodigos();
     }
     function userRec(user) {
         const key = userKeyFor(user);
@@ -5043,10 +5103,12 @@
     let compartidasEnviadas = {};
     let compartidasUnsubs = [];
 
-    document.getElementById('global-turno-select').value = activeTurno;
-    document.getElementById('view-mode-select').value = currentViewMode;
-    document.getElementById('global-date-select').value = viewingDate;
-    updateViewActionsUI();
+    try {
+        document.getElementById('global-turno-select').value = activeTurno;
+        document.getElementById('view-mode-select').value = currentViewMode;
+        document.getElementById('global-date-select').value = viewingDate;
+    } catch (e) { console.warn('init selects (sin efecto):', e && e.message); }
+    try { updateViewActionsUI(); } catch (e) { console.warn('init vista (sin efecto):', e && e.message); }
 
     // Reloj Dinámico Mejorado
     function updateClock() {
@@ -5083,8 +5145,8 @@
             `;
         }
     }
-    setInterval(updateClock, 1000);
-    updateClock();
+    setInterval(() => { try { updateClock(); } catch (e) {} }, 1000);
+    try { updateClock(); } catch (e) { console.warn('reloj inicial (sin efecto):', e && e.message); }
 
     // Las referencias dependen del equipo activo: se crean al suscribirse.
     const equiposRef = ref(db, 'mantenimiento/alisteo/equipos');
@@ -5251,13 +5313,13 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
 
     // ─── CONTROL CENTRAL DE ARRANQUE ───
     // El inicio de sesión con Google es obligatorio y permanente.
-    let usuariosLoaded = false;
-    let dataAttached = false;
-    let splashHidden = false;
-    let conexionMonitorActivo = false;
-    let estabaDesconectado = false;
-    let gateRolesTimer = null;
-    let sesionVigente = '';
+    var usuariosLoaded = false;
+    var dataAttached = false;
+    var splashHidden = false;
+    var conexionMonitorActivo = false;
+    var estabaDesconectado = false;
+    var gateRolesTimer = null;
+    var sesionVigente = '';
     const staticUnsubs = [];
     let unsubGlobalTechs = null;
     let unsubGlobalTechTurnos = null;
@@ -5386,11 +5448,11 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
     const PD_AUTH_LOCAL_KEY = 'pd_auth_local';
     const PD_AUTH_LOCAL_SCHEMA = 1;
     const PD_AUTH_LOCAL_TTL_MS = 6 * 60 * 60 * 1000; // 6 horas
-    let pdOfflineConcedido = false;    // true solo tras conceder el arranque offline
-    let pdOfflineUsuario = '';         // correo al que pertenece la concesión
-    let pdOfflineEquipos = [];         // equipos que podía ver esa identidad
-    let pdOfflineGateTimer = null;
-    let pdOfflineGateVencido = false;  // pasó el plazo de gracia sin roles (red zombi)
+    var pdOfflineConcedido = false;    // true solo tras conceder el arranque offline
+    var pdOfflineUsuario = '';         // correo al que pertenece la concesión
+    var pdOfflineEquipos = [];         // equipos que podía ver esa identidad
+    var pdOfflineGateTimer = null;
+    var pdOfflineGateVencido = false;  // pasó el plazo de gracia sin roles (red zombi)
 
     function pdAuthLocalPayloadValido(p, ahora) {
         if (!p || typeof p !== 'object' || Array.isArray(p) || p.schemaVersion !== PD_AUTH_LOCAL_SCHEMA) return false;
@@ -5714,6 +5776,340 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
         pdProgramarGateOffline();
         if (!gateRolesTimer) gateRolesTimer = setTimeout(() => { gateRolesTimer = null; evaluateGate(); }, 2500);
         return true;
+    }
+
+    // ─── MIS CÓDIGOS DE BARRAS (USO GENERAL, SOLO LOCAL) ───────────────────
+    // Hasta 5 códigos CODE128 de libre elección (nº de parte, requerimiento,
+    // usuario, contraseña...), configurables por usuario y guardados SOLO en
+    // este dispositivo (localStorage por correo). Nunca viajan a Firebase.
+    // El modal muestra solo el rótulo del slot actual, jamás el valor bajo las
+    // barras. Se protege con PIN local (hash PBKDF2) porque un valor puede ser
+    // sensible. Tocar el código alterna entre los slots CON valor, en orden.
+    const PD_CODIGOS_KEY_PREFIX = 'pd_mis_codigos:';
+    const PD_CODIGOS_SLOTS = 5;
+    const PD_PIN_LARGO = 4;
+    const PD_PIN_INTENTOS_MAX = 3;
+    const PD_PIN_ITERACIONES = 100000;
+    let pdCodigosReg = null;          // registro cargado { pin, slots[] }
+    let pdCodigosSlotActual = 0;      // slot visible en el modal
+    let pdCodigosEditSlot = 0;
+    let pdCodigosPinIngreso = '';     // dígitos en curso
+    let pdCodigosPinSetupPaso = 0;    // 0 = ingresar, 1 = crear, 2 = confirmar
+    let pdCodigosPinCandidato = '';
+    let pdCodigosPinIntentos = 0;
+    let pdCodigosListenersListos = false;
+
+    function pdCodigosClave() {
+        const u = normalizeEmail(sessionUser());
+        return u ? PD_CODIGOS_KEY_PREFIX + u : '';
+    }
+    function pdCodigosSlotsPorDefecto() {
+        const out = [];
+        for (let i = 0; i < PD_CODIGOS_SLOTS; i++) out.push({ etiqueta: 'CÓDIGO ' + (i + 1), valor: '' });
+        return out;
+    }
+    function pdCodigosNormalizar(reg) {
+        const slots = pdCodigosSlotsPorDefecto();
+        const src = (reg && Array.isArray(reg.slots)) ? reg.slots : [];
+        for (let i = 0; i < PD_CODIGOS_SLOTS; i++) {
+            const s = (src[i] && typeof src[i] === 'object') ? src[i] : {};
+            slots[i] = {
+                etiqueta: (typeof s.etiqueta === 'string' && s.etiqueta.trim()) ? s.etiqueta.trim().toUpperCase().slice(0, 24) : ('CÓDIGO ' + (i + 1)),
+                valor: typeof s.valor === 'string' ? s.valor : ''
+            };
+        }
+        const pin = (reg && reg.pin && typeof reg.pin === 'object' && reg.pin.hash && reg.pin.salt) ? reg.pin : null;
+        return { v: 1, pin: pin, slots: slots };
+    }
+    function pdCodigosCargar() {
+        const clave = pdCodigosClave();
+        if (!clave) return null;
+        try {
+            const raw = localStorage.getItem(clave);
+            return pdCodigosNormalizar(raw ? JSON.parse(raw) : null);
+        } catch (e) { return pdCodigosNormalizar(null); }
+    }
+    function pdCodigosGuardarReg() {
+        const clave = pdCodigosClave();
+        if (!clave || !pdCodigosReg) return false;
+        try {
+            localStorage.setItem(clave, JSON.stringify(pdCodigosNormalizar(pdCodigosReg)));
+            return true;
+        } catch (e) { return false; }
+    }
+    function pdCodigosConfigurados(reg) {
+        const out = [];
+        ((reg && reg.slots) || []).forEach((s, i) => { if (s.valor && String(s.valor).trim()) out.push(i); });
+        return out;
+    }
+    function pdCodigosSiguienteSlot(reg, actual) {
+        const cfg = pdCodigosConfigurados(reg);
+        if (!cfg.length) return actual;
+        for (let paso = 1; paso <= PD_CODIGOS_SLOTS; paso++) {
+            const cand = (actual + paso) % PD_CODIGOS_SLOTS;
+            if (cfg.indexOf(cand) !== -1) return cand;
+        }
+        return actual;
+    }
+    function pdActualizarBotonCodigos() {
+        const btn = document.getElementById('btn-codigos');
+        if (!btn) return;
+        const visible = !!sessionUser() && !!(dataAttached || pdOfflineConcedido);
+        btn.style.display = visible ? 'flex' : 'none';
+    }
+    async function pdPinDerivar(pin, saltHex, iteraciones) {
+        const enc = new TextEncoder();
+        const salt = new Uint8Array(saltHex.match(/.{1,2}/g).map(h => parseInt(h, 16)));
+        const base = await crypto.subtle.importKey('raw', enc.encode(pin), 'PBKDF2', false, ['deriveBits']);
+        const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: salt, iterations: iteraciones, hash: 'SHA-256' }, base, 256);
+        return Array.from(new Uint8Array(bits)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+    function pdPinSaltNuevo() {
+        const arr = new Uint8Array(16);
+        crypto.getRandomValues(arr);
+        return Array.from(arr).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+    async function pdPinVerificar(pin) {
+        const regPin = pdCodigosReg && pdCodigosReg.pin;
+        if (!regPin) return false;
+        try {
+            const hash = await pdPinDerivar(pin, regPin.salt, regPin.iter || PD_PIN_ITERACIONES);
+            return hash === regPin.hash;
+        } catch (e) { return false; }
+    }
+    function pdCodigosRepintarPuntos() {
+        const wrap = document.getElementById('codigos-pin-puntos');
+        if (!wrap) return;
+        Array.from(wrap.children).forEach((dot, i) => {
+            dot.classList.toggle('lleno', i < pdCodigosPinIngreso.length);
+        });
+    }
+    function pdCodigosVista(nombre) {
+        ['pin', 'barcode', 'editor'].forEach(v => {
+            const el = document.getElementById('codigos-' + v + '-view');
+            if (el) el.style.display = (v === nombre) ? '' : 'none';
+        });
+        const card = document.getElementById('codigos-card');
+        if (card) {
+            card.classList.remove('vista-pin', 'vista-barcode', 'vista-editor');
+            card.classList.add('vista-' + nombre);
+        }
+    }
+    function pdCodigosRender() {
+        const reg = pdCodigosReg;
+        if (!reg) return;
+        const slot = reg.slots[pdCodigosSlotActual] || { etiqueta: '', valor: '' };
+        const et = document.getElementById('codigos-etiqueta');
+        if (et) et.innerText = slot.etiqueta || ('CÓDIGO ' + (pdCodigosSlotActual + 1));
+        const svg = document.getElementById('codigos-svg');
+        const vacio = document.getElementById('codigos-vacio');
+        const fallback = document.getElementById('codigos-fallback');
+        const valor = slot.valor || '';
+        if (!valor.trim()) {
+            if (svg) svg.style.display = 'none';
+            if (fallback) fallback.style.display = 'none';
+            if (vacio) vacio.style.display = '';
+            return;
+        }
+        if (vacio) vacio.style.display = 'none';
+        if (typeof JsBarcode === 'function' && svg) {
+            const ancho = valor.length > 24 ? 1.6 : (valor.length > 16 ? 2.2 : 3);
+            try {
+                JsBarcode(svg, valor, { format: 'CODE128', displayValue: false, width: ancho, height: 150, margin: 0, background: '#ffffff', lineColor: '#000000' });
+                svg.style.display = '';
+                if (fallback) fallback.style.display = 'none';
+                return;
+            } catch (e) { /* cae al texto de respaldo */ }
+        }
+        // Sin la librería (primera apertura sin red): se muestra el texto para
+        // poder tipearlo a mano en el sistema de destino.
+        if (svg) svg.style.display = 'none';
+        if (fallback) { fallback.innerText = valor; fallback.style.display = ''; }
+    }
+    function pdCodigosAlternar() {
+        if (!pdCodigosReg) return;
+        pdCodigosSlotActual = pdCodigosSiguienteSlot(pdCodigosReg, pdCodigosSlotActual);
+        pdCodigosRender();
+    }
+    function pdCodigosPintarChips() {
+        const wrap = document.getElementById('codigos-chips');
+        if (!wrap) return;
+        wrap.innerHTML = '';
+        for (let i = 0; i < PD_CODIGOS_SLOTS; i++) {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'codigos-chip' + (i === pdCodigosEditSlot ? ' activo' : '');
+            b.innerText = String(i + 1);
+            b.addEventListener('click', () => { pdCodigosEditSlot = i; pdCodigosEditorCargar(); });
+            wrap.appendChild(b);
+        }
+    }
+    function pdCodigosEditorCargar() {
+        const slot = pdCodigosReg.slots[pdCodigosEditSlot];
+        const et = document.getElementById('codigos-edit-etiqueta');
+        const va = document.getElementById('codigos-edit-valor');
+        if (et) et.value = slot.etiqueta || '';
+        if (va) va.value = slot.valor || '';
+        pdCodigosPintarChips();
+    }
+    function pdCodigosAbrirEditor() {
+        if (!pdCodigosReg) return;
+        pdCodigosEditSlot = pdCodigosSlotActual;
+        pdCodigosEditorCargar();
+        pdCodigosVista('editor');
+    }
+    function pdCodigosGuardarEditor() {
+        if (!pdCodigosReg) return;
+        const et = document.getElementById('codigos-edit-etiqueta');
+        const va = document.getElementById('codigos-edit-valor');
+        const etiqueta = (((et && et.value) || '').trim().toUpperCase().slice(0, 24)) || ('CÓDIGO ' + (pdCodigosEditSlot + 1));
+        const valor = ((va && va.value) || '').trim();
+        pdCodigosReg.slots[pdCodigosEditSlot] = { etiqueta: etiqueta, valor: valor };
+        pdCodigosGuardarReg();
+        pdCodigosSlotActual = pdCodigosEditSlot;
+        pdCodigosVista('barcode');
+        pdCodigosRender();
+        showToast('✅ CÓDIGO ' + (pdCodigosEditSlot + 1) + ' GUARDADO');
+    }
+    function pdCodigosCerrar() {
+        const m = document.getElementById('codigos-modal');
+        if (m) m.style.display = 'none';
+        pdCodigosPinIngreso = '';
+        pdCodigosPinCandidato = '';
+        pdCodigosSlotActual = 0;
+        pdCodigosRepintarPuntos();
+        const pinIn = document.getElementById('codigos-pin-input');
+        if (pinIn) pinIn.value = '';
+    }
+    function pdCodigosPinTitulo(txt) {
+        const t = document.getElementById('codigos-pin-titulo');
+        if (t) t.innerText = txt;
+    }
+    function pdCodigosPinMensaje(txt) {
+        const m = document.getElementById('codigos-pin-msg');
+        if (m) m.innerText = txt || '';
+    }
+    async function pdCodigosPinCompletar() {
+        const pin = pdCodigosPinIngreso;
+        pdCodigosPinIngreso = '';
+        pdCodigosRepintarPuntos();
+        if (!(window.crypto && crypto.subtle)) {
+            pdCodigosPinMensaje('PIN NO DISPONIBLE EN ESTE NAVEGADOR');
+            return;
+        }
+        if (pdCodigosPinSetupPaso === 1) {
+            pdCodigosPinCandidato = pin;
+            pdCodigosPinSetupPaso = 2;
+            pdCodigosPinTitulo('CONFIRMA TU PIN');
+            pdCodigosPinMensaje('');
+            return;
+        }
+        if (pdCodigosPinSetupPaso === 2) {
+            if (pin === pdCodigosPinCandidato) {
+                try {
+                    const salt = pdPinSaltNuevo();
+                    const hash = await pdPinDerivar(pin, salt, PD_PIN_ITERACIONES);
+                    pdCodigosReg.pin = { salt: salt, iter: PD_PIN_ITERACIONES, hash: hash };
+                } catch (e) {
+                    pdCodigosPinMensaje('ERROR AL GUARDAR EL PIN');
+                    return;
+                }
+                pdCodigosGuardarReg();
+                pdCodigosPinSetupPaso = 0;
+                pdCodigosPinCandidato = '';
+                pdCodigosPinIntentos = 0;
+                pdCodigosSlotActual = 0;
+                pdCodigosVista('barcode');
+                pdCodigosRender();
+            } else {
+                pdCodigosPinSetupPaso = 1;
+                pdCodigosPinCandidato = '';
+                pdCodigosPinTitulo('CREA TU PIN');
+                pdCodigosPinMensaje('NO COINCIDEN: INGRESA OTRA VEZ');
+            }
+            return;
+        }
+        if (await pdPinVerificar(pin)) {
+            pdCodigosPinIntentos = 0;
+            pdCodigosSlotActual = 0;
+            pdCodigosVista('barcode');
+            pdCodigosRender();
+        } else {
+            pdCodigosPinIntentos++;
+            pdCodigosPinMensaje('PIN INCORRECTO');
+            if (pdCodigosPinIntentos >= PD_PIN_INTENTOS_MAX) {
+                pdCodigosCerrar();
+                showToast('🔒 DEMASIADOS INTENTOS: ABRE LOS CÓDIGOS DE NUEVO');
+            }
+        }
+    }
+    function pdCodigosInitListeners() {
+        if (pdCodigosListenersListos) return;
+        pdCodigosListenersListos = true;
+        const pinInput = document.getElementById('codigos-pin-input');
+        if (pinInput) pinInput.addEventListener('input', () => {
+            const limpio = pinInput.value.replace(/\D/g, '').slice(0, PD_PIN_LARGO);
+            pinInput.value = limpio;
+            pdCodigosPinIngreso = limpio;
+            pdCodigosRepintarPuntos();
+            pdCodigosPinMensaje('');
+            if (limpio.length === PD_PIN_LARGO) { pinInput.value = ''; pdCodigosPinCompletar(); }
+        });
+        const pinViewEl = document.getElementById('codigos-pin-view');
+        if (pinViewEl) pinViewEl.addEventListener('click', () => {
+            const pi = document.getElementById('codigos-pin-input');
+            if (pi) { try { pi.focus(); } catch (e) {} }
+        });
+        const area = document.getElementById('codigos-area');
+        if (area) area.addEventListener('click', pdCodigosAlternar);
+        const cerrar = document.getElementById('codigos-cerrar');
+        if (cerrar) cerrar.addEventListener('click', pdCodigosCerrar);
+        const editar = document.getElementById('codigos-editar');
+        if (editar) editar.addEventListener('click', pdCodigosAbrirEditor);
+        const cancelar = document.getElementById('codigos-edit-cancelar');
+        if (cancelar) cancelar.addEventListener('click', () => { pdCodigosVista('barcode'); pdCodigosRender(); });
+        const guardar = document.getElementById('codigos-edit-guardar');
+        if (guardar) guardar.addEventListener('click', pdCodigosGuardarEditor);
+        const olvidado = document.getElementById('codigos-olvidado');
+        if (olvidado) olvidado.addEventListener('click', () => {
+            if (!confirm('SE BORRARÁN TU PIN Y TUS CÓDIGOS DE BARRAS EN ESTE DISPOSITIVO. ¿CONTINUAR?')) return;
+            const clave = pdCodigosClave();
+            if (clave) { try { localStorage.removeItem(clave); } catch (e) {} }
+            pdCodigosCerrar();
+            showToast('🗑️ PIN Y CÓDIGOS BORRADOS: ÁBRELOS DE NUEVO PARA CONFIGURAR');
+        });
+        const modal = document.getElementById('codigos-modal');
+        if (modal) modal.addEventListener('click', (e) => { if (e.target === modal) pdCodigosCerrar(); });
+    }
+    function abrirCodigosPropios() {
+        if (!sessionUser()) return;
+        pdCodigosInitListeners();
+        pdCodigosReg = pdCodigosCargar();
+        pdCodigosSlotActual = 0;
+        pdCodigosPinIngreso = '';
+        pdCodigosPinCandidato = '';
+        pdCodigosPinIntentos = 0;
+        pdCodigosRepintarPuntos();
+        pdCodigosPinMensaje('');
+        const modal = document.getElementById('codigos-modal');
+        if (modal) modal.style.display = 'flex';
+        if (!pdCodigosReg.pin) {
+            if (!(window.crypto && crypto.subtle)) {
+                pdCodigosPinTitulo('PIN NO DISPONIBLE EN ESTE NAVEGADOR');
+                pdCodigosPinMensaje('ÁBRELO EN UNA CONEXIÓN SEGURA (HTTPS O LOCALHOST)');
+                pdCodigosVista('pin');
+                return;
+            }
+            pdCodigosPinSetupPaso = 1;
+            pdCodigosPinTitulo('CREA TU PIN');
+            pdCodigosVista('pin');
+        } else {
+            pdCodigosPinSetupPaso = 0;
+            pdCodigosPinTitulo('INGRESA TU PIN');
+            pdCodigosVista('pin');
+        }
+        const pinIn = document.getElementById('codigos-pin-input');
+        if (pinIn) { pinIn.value = ''; try { pinIn.focus(); } catch (e) {} }
     }
 
     // Purga al arrancar: entradas vencidas (> 12 h), corruptas o de esquema viejo.
@@ -6701,7 +7097,7 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
     // ─── PANEL ADMIN: SELECCIÓN DE EQUIPO ───────────────────────────────────
     // El panel trabaja SIEMPRE sobre un equipo. El admin ve el desplegable con sus
     // equipos; el super admin ve todos y además puede crear y eliminar (desactivar).
-    let adminEquipoSel = null;
+    var adminEquipoSel = null;
     // El admin ve solo SUS equipos. Los desactivados tambien aparecen, para poder
     // volver a activarlos sin pedirle permiso a nadie.
     function equiposDelPanel() { return equiposDondeSoyAdmin(); }
@@ -14507,7 +14903,7 @@ function openEditGroupTechs(groupTitle) {
         crearEnvioCompartido,
         abrirPanelTareaCompartida, limpiarAddTaskLock, irATurnoCompartido, cambioDestinoCompartida,
         closeConfirmModal, closePromptModal,
-        abrirDialogoImpresion, cerrarDialogoImpresion, confirmarImpresion,
+        abrirDialogoImpresion, abrirCodigosPropios, cerrarDialogoImpresion, confirmarImpresion,
         changeViewMode, applyLocalFilter, resetLocalFilter, handleTaskDescInput,
         formatTime, changeTurno, changeDate, goToToday, toggleLockShift,
         finalizeTime, onTimeKeyEnter,
