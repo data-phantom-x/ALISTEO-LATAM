@@ -140,17 +140,18 @@
         /* Botón flotante para activar botones en móvil (evita toques accidentales) */
         .fab-unlock {
             display: none; position: fixed; bottom: 20px; left: 20px; z-index: 1300;
-            width: 50px; height: 50px; border-radius: 50%; padding: 0;
-            border: none;
-            background: transparent;
+            width: 50px; height: 50px; border-radius: 50%; padding: 0; box-sizing: border-box; appearance: none; -webkit-appearance: none;
+            border: 1px solid var(--border);
+            background: #fff;
+            box-shadow: 0 4px 14px color-mix(in srgb, var(--black) 22%, transparent);
             color: var(--primary); cursor: pointer;
             align-items: center; justify-content: center;
-            transition: transform 0.2s ease, color 0.2s ease;
+            transition: transform 0.2s ease, color 0.2s ease, background-color 0.2s ease;
         }
         .fab-unlock:hover { transform: scale(1.08); }
         .fab-unlock:active { transform: scale(0.94); }
         .fab-unlock.unlocked {
-            background: transparent;
+            background: #fff;
             color: var(--success);
         }
         .fab-unlock .fab-icon {
@@ -209,6 +210,30 @@
         }
 
         .top-bar-left { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+        .menu-cuenta-wrap { position: relative; }
+        .top-bar-left > .team-switcher, .top-bar-actions { display: none !important; }
+        #btn-mode-toggle::after { content: " ▾"; font-size: 10px; }
+        .menu-cuenta { display: none; position: absolute; top: calc(100% + 6px); left: 0; min-width: 248px; width: max-content; max-width: min(280px, 92vw); background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 16px 40px color-mix(in srgb, var(--black) 28%, transparent); padding: 4px; z-index: 900; }
+        .menu-cuenta.abierto { display: block; }
+        .menu-cuenta button { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+        .menu-cuenta button { display: flex; align-items: center; gap: 8px; width: 100% !important; min-width: 0 !important; padding: 8px 10px !important; border: 0 !important; background: none !important; border-radius: 8px; font-size: 12px !important; font-weight: 600; line-height: 1.3; color: var(--primary); cursor: pointer; text-align: left; box-shadow: none !important; justify-content: flex-start; transition: background-color .12s ease, color .12s ease; }
+        .menu-cuenta button:hover, .menu-cuenta button:focus-visible { background: var(--primary) !important; color: #fff !important; }
+        .menu-cuenta button:hover *, .menu-cuenta button:focus-visible * { color: #fff !important; }
+        .menu-cuenta button:active { background: var(--border-soft); }
+        .menu-cuenta-ico { width: 20px; flex: none; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; line-height: 1; }
+        #btn-logout { color: var(--danger); }
+        .menu-cuenta-estado { margin-left: auto; font-size: 9px; font-weight: 900; color: var(--text-muted); }
+        .menu-cuenta-flecha { margin-left: auto; font-size: 16px; font-weight: 900; color: var(--text-muted); }
+        .menu-cuenta-sep { height: 1px; background: var(--border); margin: 4px 4px; }
+        .menu-cuenta-user { display: none; align-items: center; padding: 6px 8px 4px; text-align: left; }
+        .menu-cuenta-sep-usuario { display: none; }
+        .menu-cuenta-datos { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+        #menu-usuario-nombre { font-size: 12px; font-weight: 900; color: var(--primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        #menu-usuario-rol { font-size: 9px; font-weight: 700; color: var(--text-muted); }
+        .menu-cuenta-volver { font-weight: 700; }
+        .menu-cuenta-item-eq.activo { background: var(--surface-soft); font-weight: 700; }
+        .menu-cuenta-check { margin-left: auto; color: var(--primary); font-weight: 900; }
+        #btn-ver-yo.activo { background: var(--primary); color: #fff; border-color: var(--primary); }
         .top-bar-actions { display: flex; gap: 6px; align-items: center; flex: none; }
         .brand-alisteo { display: inline-flex; align-items: center; text-decoration: none; flex: none !important; margin-right: 8px; cursor: default; padding-right: 8px; border-right: 1px solid var(--border-soft); }
         .brand-alisteo img { height: 38px; width: auto; }
@@ -1326,6 +1351,19 @@
             .top-bar-actions button { width: auto; flex: none; padding: 0 8px; font-size: 10px; white-space: nowrap; }
             #btn-mode-toggle { flex: 0 1 auto; max-width: 240px; min-width: min-content; }
             .live-clock { display: grid; grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr); width: 100%; height: auto; padding: 0; position: static; transform: none; gap: 4px; margin-left: 0; }
+            .container .top-bar { flex-direction: row; flex-wrap: nowrap; align-items: center; }
+            .container .top-bar-left { display: contents; }
+            .top-bar .live-clock { width: auto; display: flex; order: 2; flex: 1; min-width: 0; }
+            .top-bar .clock-zone { flex: 1 1 auto; min-width: 0; padding: 3px 8px; }
+            #logged-user { display: none !important; }
+            #btn-mode-toggle { font-size: 0; padding: 0 8px; min-width: 44px; margin-left: auto; order: 3; background: #fff; border: 1px solid var(--border); color: var(--primary); }
+            #btn-mode-toggle::before { content: "👤"; font-size: 16px; line-height: 1; }
+            body.team-leader-mode #btn-mode-toggle::before { content: "🛡️"; font-size: 15px; }
+            #btn-mode-toggle:hover, #btn-mode-toggle:active, #btn-mode-toggle:focus-visible { background: var(--primary-light); color: #fff; border-color: var(--primary-light); }
+            .menu-cuenta { left: auto; right: 0; }
+            .menu-cuenta-user { display: flex; }
+            .menu-cuenta-sep-usuario { display: block; }
+            body:not(.clean-view) { padding-bottom: 88px; }
             .clock-zone { min-width: 0; gap: 7px; padding: 4px 5px; }
             .clock-divider { height: 24px; }
             
@@ -2141,9 +2179,9 @@
 
 <div class="container">
     <div class="top-bar no-print">
-        <div class="top-bar-left">
+        <div class="top-bar-left menu-cuenta-wrap">
             <span class="brand-alisteo" title="ALISTEO"><img src="icons/alisteo-logo.svg" alt="ALISTEO"></span>
-            <button type="button" id="btn-mode-toggle" class="btn-accent btn-top" onclick="toggleCleanView()">👤 USUARIO</button>
+            <button type="button" id="btn-mode-toggle" class="btn-accent btn-top" onclick="toggleMenuCuenta(event)" aria-haspopup="true" aria-expanded="false">👤 USUARIO</button>
             <span id="logged-user" class="leader-only" style="font-size: 10px; font-weight: bold; color: var(--primary); border: 1px solid var(--primary); padding: 0 10px; border-radius: var(--button-radius); background: var(--surface-soft); display: none; align-items: center; height: var(--button-height); box-sizing: border-box; margin: 0;"></span>
             <div id="team-switcher" class="team-switcher">
                 <select id="team-select" class="team-select" onchange="switchTeam(this.value)" title="Equipo que estás viendo"></select>
@@ -2155,6 +2193,27 @@
                 <button type="button" id="btn-codigos" class="btn-outline" onclick="abrirCodigosPropios()" title="Mis códigos de barras" style="display:none; width:28px; min-width:28px; padding:0; flex:none; align-items:center; justify-content:center;"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="2.5" y="4" width="2" height="16"/><rect x="5.8" y="4" width="1" height="16"/><rect x="7.6" y="4" width="2.6" height="16"/><rect x="11" y="4" width="1" height="16"/><rect x="12.8" y="4" width="1.8" height="16"/><rect x="15.4" y="4" width="1" height="16"/><rect x="17.2" y="4" width="2.8" height="16"/></svg></button>
                 <button type="button" id="btn-admin" class="btn-outline" onclick="openAdminModal()" title="Administrar usuarios autorizados" style="display:none; padding:0 10px; font-size:10px;">⚙ ADMIN</button>
             </div>
+                <div id="menu-cuenta" class="menu-cuenta">
+                    <div id="menu-cuenta-main">
+                        <div class="menu-cuenta-user">
+                            <span class="menu-cuenta-datos"><span id="menu-usuario-nombre">USUARIO</span><span id="menu-usuario-rol"></span></span>
+                        </div>
+                        <div class="menu-cuenta-sep menu-cuenta-sep-usuario"></div>
+                        <button type="button" id="menu-equipo-btn" onclick="pdMenuCuentaVista('equipos')"><span class="menu-cuenta-ico">👥</span><span id="menu-equipo-actual">Equipo</span><span class="menu-cuenta-flecha">›</span></button>
+                        <button type="button" id="menu-vista-limpia" onclick="toggleCleanView(); cerrarMenuCuenta();"><span class="menu-cuenta-ico" aria-hidden="true">🧹</span><span>Vista limpia</span><span class="menu-cuenta-estado" id="menu-vista-estado"></span></button>
+                        <div class="menu-cuenta-sep menu-cuenta-sep-equipo"></div>
+                        <button type="button" id="menu-codigos" class="btn-outline" onclick="cerrarMenuCuenta(); abrirCodigosPropios()" title="Mis códigos de barras" style="display:none;"><span class="menu-cuenta-ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="2.5" y="4" width="2" height="16"/><rect x="5.8" y="4" width="1" height="16"/><rect x="7.6" y="4" width="2.6" height="16"/><rect x="11" y="4" width="1" height="16"/><rect x="12.8" y="4" width="1.8" height="16"/><rect x="15.4" y="4" width="1" height="16"/><rect x="17.2" y="4" width="2.8" height="16"/></svg></span><span>Mis códigos</span></button>
+                        <button type="button" onclick="cerrarMenuCuenta(); abrirDialogoImpresion()" title="Imprimir"><span class="menu-cuenta-ico">🖨️</span><span>Imprimir</span></button>
+                        <button type="button" id="menu-install" class="btn-outline no-print" onclick="cerrarMenuCuenta(); instalarPwaTop()" title="Instalar ALISTEO" style="display:none;"><span class="menu-cuenta-ico">📲</span><span>Instalar app</span></button>
+                        <button type="button" id="menu-admin" class="btn-outline" onclick="cerrarMenuCuenta(); openAdminModal()" title="Administrar usuarios autorizados" style="display:none;"><span class="menu-cuenta-ico">⚙</span><span>Admin</span></button>
+                        <div class="menu-cuenta-sep"></div>
+                        <button type="button" onclick="logoutFull()" title="Cerrar sesión"><span class="menu-cuenta-ico">✖</span><span>Cerrar sesión</span></button>
+                    </div>
+                    <div id="menu-cuenta-equipos" style="display:none;">
+                        <button type="button" class="menu-cuenta-volver" onclick="pdMenuCuentaVista('main')">‹<span>Volver</span></button>
+                        <div id="menu-equipos-lista"></div>
+                    </div>
+                </div>
         </div>
         <div id="live-clock" class="live-clock"></div>
     </div>
@@ -2185,6 +2244,7 @@
                 <select id="local-tech-filter" class="view-filter" onchange="applyLocalFilter()" title="Ver solo las tareas de un técnico" style="min-width: 168px;">
                     <option value="">TODOS LOS TÉCNICOS</option>
                 </select>
+                <button type="button" class="view-action" id="btn-ver-yo" onclick="verYo()" title="Ver solo mis tareas">👤 Yo</button>
             </div>
             <button class="view-action view-action-quiet" id="btn-restablecer" onclick="resetLocalFilter()" title="Volver a la vista normal">↺ RESTABLECER</button>
         </div>
@@ -5243,6 +5303,111 @@ ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : p
         document.body.classList.toggle('clean-view', cleanView);
         updateUserButton();
         render();
+    }
+
+    // ─── MENÚ DE CUENTA (TOP BAR) ───
+    // El botón de la cuenta despliega este menú contextual con las acciones
+    // de la barra superior (equipo, vista limpia y herramientas). Los botones
+    // originales conservan su lógica de visibilidad por ID; las filas del menú
+    // se sincronizan con ellos al abrir. En pantallas chicas el botón de la
+    // cuenta va a la derecha de los relojes y el menú incluye la identidad.
+    let pdMenuCuentaListo = false;
+    function pdMenuCuentaRefrescarUsuario() {
+        const u = sessionUser();
+        if (!u) return;
+        const nombre = displayNameFor(u) || 'USUARIO';
+        const nom = document.getElementById('menu-usuario-nombre');
+        if (nom) nom.innerText = nombre;
+        let rol = '';
+        if (!pdOfflineConcedido && isSuperAdmin(u)) rol = 'SUPER ADMIN';
+        else if (document.body.classList.contains('team-leader-mode')) rol = 'TEAM LEADER';
+        const eq = currentTeam ? equipoNombre(currentTeam) : '';
+        const rolEl = document.getElementById('menu-usuario-rol');
+        if (rolEl) rolEl.innerText = [rol, eq].filter(Boolean).join(' · ') || 'USUARIO';
+    }
+    function pdMenuCuentaVista(nombre) {
+        const main = document.getElementById('menu-cuenta-main');
+        const eqs = document.getElementById('menu-cuenta-equipos');
+        if (main) main.style.display = (nombre === 'main') ? '' : 'none';
+        if (eqs) eqs.style.display = (nombre === 'equipos') ? '' : 'none';
+    }
+    function pdMenuCuentaRefrescarEquipo() {
+        const btn = document.getElementById('menu-equipo-btn');
+        if (!btn) return;
+        const activos = equiposDeUsuario(sessionUser()).filter(equipoActivo);
+        btn.style.display = activos.length > 1 ? '' : 'none';
+        const sepEq = document.querySelector('.menu-cuenta-sep-equipo');
+        if (sepEq) sepEq.style.display = activos.length > 1 ? '' : 'none';
+        const act = document.getElementById('menu-equipo-actual');
+        if (act) act.innerText = vistaTodos ? 'TODOS LOS EQUIPOS' : (equipoNombre(currentTeam) || 'EQUIPO');
+        const lista = document.getElementById('menu-equipos-lista');
+        if (!lista) return;
+        lista.innerHTML = '';
+        const crear = (valor, texto, seleccionado) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'menu-cuenta-item-eq' + (seleccionado ? ' activo' : '');
+            const nom = document.createElement('span');
+            nom.innerText = texto;
+            b.appendChild(nom);
+            if (seleccionado) {
+                const ck = document.createElement('span');
+                ck.className = 'menu-cuenta-check';
+                ck.innerText = '✓';
+                b.appendChild(ck);
+            }
+            b.addEventListener('click', () => { switchTeam(valor); cerrarMenuCuenta(); });
+            lista.appendChild(b);
+        };
+        if (activos.length > 1) crear(EQUIPO_TODOS, '📚 Todos los equipos', !!vistaTodos);
+        activos.forEach(t => crear(t, equipoNombre(t), !vistaTodos && t === currentTeam));
+    }
+    function pdMenuCuentaSincronizarFilas() {
+        const copiar = (origId, menuId) => {
+            const o = document.getElementById(origId);
+            const m = document.getElementById(menuId);
+            if (o && m) m.style.display = (o.style.display === 'none') ? 'none' : '';
+        };
+        copiar('btn-codigos', 'menu-codigos');
+        copiar('top-install-btn', 'menu-install');
+        copiar('btn-admin', 'menu-admin');
+    }
+    function toggleMenuCuenta(event) {
+        if (event) event.stopPropagation();
+        pdInitMenuCuenta();
+        const m = document.getElementById('menu-cuenta');
+        if (!m) return;
+        const abrir = !m.classList.contains('abierto');
+        if (abrir) {
+            const est = document.getElementById('menu-vista-estado');
+            if (est) est.innerText = document.body.classList.contains('clean-view') ? 'ACTIVADA' : '';
+            pdMenuCuentaRefrescarUsuario();
+            pdMenuCuentaRefrescarEquipo();
+            pdMenuCuentaSincronizarFilas();
+            pdMenuCuentaVista('main');
+            m.classList.add('abierto');
+        } else {
+            m.classList.remove('abierto');
+        }
+        const btn = document.getElementById('btn-mode-toggle');
+        if (btn) btn.setAttribute('aria-expanded', abrir ? 'true' : 'false');
+    }
+    function cerrarMenuCuenta() {
+        pdMenuCuentaVista('main');
+        const m = document.getElementById('menu-cuenta');
+        if (m) m.classList.remove('abierto');
+        const btn = document.getElementById('btn-mode-toggle');
+        if (btn) btn.setAttribute('aria-expanded', 'false');
+    }
+    function pdInitMenuCuenta() {
+        if (pdMenuCuentaListo) return;
+        pdMenuCuentaListo = true;
+        document.addEventListener('click', (e) => {
+            const m = document.getElementById('menu-cuenta');
+            const b = document.getElementById('btn-mode-toggle');
+            if (m && m.classList.contains('abierto') && !m.contains(e.target) && !(b && b.contains(e.target))) cerrarMenuCuenta();
+        });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarMenuCuenta(); });
     }
 
     function isMobileView() {
@@ -11365,6 +11530,7 @@ async function showTechDetailsFromPanel(techName) {
     }
 
     function applyLocalFilter() {
+        if (!pdYoInterno) pdYoPrevio = '';
         currentTechFilter = document.getElementById('local-tech-filter').value;
         if (currentTechFilter) localStorage.setItem('pd_ver_a_filter', currentTechFilter);
         else localStorage.removeItem('pd_ver_a_filter');
@@ -11383,6 +11549,42 @@ async function showTechDetailsFromPanel(techName) {
         render();
     }
 
+    // Atajo "Yo" (toggle): filtra por el técnico conectado y, al volver a
+    // tocarlo, regresa al filtro anterior (otro técnico o todos). Aplica por
+    // el mismo camino que el selector Ver a, para que persista igual. Si el
+    // selector se cambia a mano, el filtro anterior recordado se olvida.
+    let pdYoPrevio = '';
+    let pdYoInterno = false;
+    function verYo() {
+        const u = sessionUser();
+        if (!u) return;
+        const select = document.getElementById('local-tech-filter');
+        if (!select) return;
+        const nombre = (displayNameFor(u) || '').toUpperCase();
+        let elegido = '';
+        Array.from(select.options).forEach((o) => {
+            if (!elegido && o.value && o.value.toUpperCase() === nombre) elegido = o.value;
+        });
+        if (!elegido) {
+            showToast('⚠️ NO APARECES EN LOS TÉCNICOS DE ESTE TURNO');
+            return;
+        }
+        pdYoInterno = true;
+        if (currentTechFilter && currentTechFilter.toUpperCase() === elegido.toUpperCase()) {
+            const previa = pdYoPrevio;
+            const existePrevia = !!previa && Array.from(select.options).some((o) => o.value === previa);
+            select.value = existePrevia ? previa : '';
+            applyLocalFilter();
+            pdYoInterno = false;
+            pdYoPrevio = '';
+            return;
+        }
+        pdYoPrevio = currentTechFilter || '';
+        select.value = elegido;
+        applyLocalFilter();
+        pdYoInterno = false;
+    }
+
     // Botones que solo tienen sentido cuando hay algo que deshacer: HOY aparece
     // cuando se está viendo otro día (hoy no es "ir a" ningún lado) y RESTABLECER
     // cuando hay un filtro puesto. Se recalcula al cambiar la fecha, el turno o
@@ -11393,8 +11595,12 @@ async function showTechDetailsFromPanel(techName) {
         seguroCompartidas(renderBotonCompartidas);
         const btnHoy = document.getElementById('btn-hoy');
         if (btnHoy) btnHoy.style.display = (viewingDate !== getLogicalTodayDate()) ? '' : 'none';
+        const btnYo = document.getElementById('btn-ver-yo');
+        const miNombre = (displayNameFor(sessionUser()) || '').toUpperCase();
+        const esYo = !!currentTechFilter && !!miNombre && currentTechFilter.toUpperCase() === miNombre;
         const btnReset = document.getElementById('btn-restablecer');
-        if (btnReset) btnReset.style.display = (currentViewMode !== 'default' || currentTechFilter) ? '' : 'none';
+        if (btnReset) btnReset.style.display = (currentViewMode !== 'default' || (currentTechFilter && !esYo)) ? '' : 'none';
+        if (btnYo) btnYo.classList.toggle('activo', esYo);
     }
 
     // Un tango (o WP) mide 8: siempre empieza con T y, si viene incompleto, se
@@ -14904,7 +15110,7 @@ function openEditGroupTechs(groupTitle) {
         abrirPanelTareaCompartida, limpiarAddTaskLock, irATurnoCompartido, cambioDestinoCompartida,
         closeConfirmModal, closePromptModal,
         abrirDialogoImpresion, abrirCodigosPropios, cerrarDialogoImpresion, confirmarImpresion,
-        changeViewMode, applyLocalFilter, resetLocalFilter, handleTaskDescInput,
+        changeViewMode, applyLocalFilter, verYo, resetLocalFilter, handleTaskDescInput,
         formatTime, changeTurno, changeDate, goToToday, toggleLockShift,
         finalizeTime, onTimeKeyEnter,
         openManageTechsModal, showGlobalTechDetails, startEditGlobalTechName, saveGlobalTechNameEdit, removeGlobalTech,
@@ -14939,7 +15145,7 @@ function openEditGroupTechs(groupTitle) {
         adminAlternarMantenimiento, adminAlternarTlSuperEstados,
         equiposDelPanel, puedoGestionarEquipo, usuariosDeEquipo, avisosEquipoBar,
         doGoogleLogin, logoutFull,
-        deactivateLeaderUI, toggleCleanView, toggleMobileUnlock, toggleLeaderPanel
+        deactivateLeaderUI, toggleCleanView, toggleMenuCuenta, cerrarMenuCuenta, pdMenuCuentaVista, toggleMobileUnlock, toggleLeaderPanel
     });
 
     // Listeners estáticos de la Base Global de Técnicos
