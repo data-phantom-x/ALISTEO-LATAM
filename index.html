@@ -215,13 +215,11 @@
         #btn-mode-toggle::after { content: " ▾"; font-size: 10px; }
         .menu-cuenta { display: none; position: absolute; top: calc(100% + 6px); left: 0; min-width: 248px; width: max-content; max-width: min(280px, 92vw); background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 16px 40px color-mix(in srgb, var(--black) 28%, transparent); padding: 4px; z-index: 900; }
         .menu-cuenta.abierto { display: block; }
-        .menu-cuenta button { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
-        .menu-cuenta button { display: flex; align-items: center; gap: 8px; width: 100% !important; min-width: 0 !important; padding: 8px 10px !important; border: 0 !important; background: none !important; border-radius: 8px; font-size: 12px !important; font-weight: 600; line-height: 1.3; color: var(--primary); cursor: pointer; text-align: left; box-shadow: none !important; justify-content: flex-start; transition: background-color .12s ease, color .12s ease; }
-        .menu-cuenta button:hover, .menu-cuenta button:focus-visible { background: var(--primary) !important; color: #fff !important; }
-        .menu-cuenta button:hover *, .menu-cuenta button:focus-visible * { color: #fff !important; }
-        .menu-cuenta button:active { background: var(--border-soft); }
+        .menu-cuenta button, .menu-cuenta a { display: flex; align-items: center; gap: 8px; width: 100% !important; min-width: 0 !important; padding: 8px 10px !important; border: 0 !important; background: none !important; border-radius: 8px; font-size: 12px !important; font-weight: 600; line-height: 1.3; color: var(--primary); cursor: pointer; text-align: left; box-shadow: none !important; justify-content: flex-start; box-sizing: border-box; text-decoration: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; transition: background-color .12s ease, color .12s ease; }
+        .menu-cuenta button:hover, .menu-cuenta a:hover, .menu-cuenta button:focus-visible, .menu-cuenta a:focus-visible { background: var(--primary) !important; color: #fff !important; }
+        .menu-cuenta button:hover *, .menu-cuenta a:hover *, .menu-cuenta button:focus-visible *, .menu-cuenta a:focus-visible * { color: #fff !important; }
         .menu-cuenta-ico { width: 20px; flex: none; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; line-height: 1; }
-        #btn-logout { color: var(--danger); }
+        .menu-cuenta button.menu-cuenta-salir { color: var(--danger); }
         .menu-cuenta-estado { margin-left: auto; font-size: 9px; font-weight: 900; color: var(--text-muted); }
         .menu-cuenta-flecha { margin-left: auto; font-size: 16px; font-weight: 900; color: var(--text-muted); }
         .menu-cuenta-sep { height: 1px; background: var(--border); margin: 4px 4px; }
@@ -234,24 +232,12 @@
         .menu-cuenta-item-eq.activo { background: var(--surface-soft); font-weight: 700; }
         .menu-cuenta-check { margin-left: auto; color: var(--primary); font-weight: 900; }
         #btn-ver-yo.activo { background: var(--primary); color: #fff; border-color: var(--primary); }
-        .top-bar-actions { display: flex; gap: 6px; align-items: center; flex: none; }
+        .app-footer { text-align: center; padding: 18px 12px 26px; margin-top: 8px; }
+        .app-footer-cafe { color: var(--primary); font-weight: 700; font-size: 12px; text-decoration: none; }
+        .app-footer-cafe:hover { text-decoration: underline; }
+        .app-footer-copy { margin-top: 6px; color: var(--text-muted); font-size: 10px; font-weight: 600; letter-spacing: .4px; }
         .brand-alisteo { display: inline-flex; align-items: center; text-decoration: none; flex: none !important; margin-right: 8px; cursor: default; padding-right: 8px; border-right: 1px solid var(--border-soft); }
         .brand-alisteo img { height: 38px; width: auto; }
-        /* Selector de equipo (barra superior) */
-        .team-switcher {
-            display: none; align-items: center; gap: 5px; height: var(--button-height);
-            background: var(--surface); border: 1px solid var(--primary);
-            border-radius: var(--button-radius); padding: 0 5px 0 5px; box-sizing: border-box;
-            flex: none; width: auto;
-        }
-        select.team-select {
-            border: none !important; background: transparent !important; box-shadow: none !important;
-            height: auto; padding: 0 0 0 6px; margin: 0; font-size: 10px; font-weight: 800;
-            color: var(--primary); width: 64px; min-width: 0; max-width: 240px; flex: none;
-            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpath fill='%232A0087' d='M1 3l4 4 4-4z'/%3E%3C/svg%3E");
-            background-repeat: no-repeat; background-position: right 4px center;
-            appearance: none; -webkit-appearance: none;
-        }
 
         /* Reloj Inteligente (Mejorado) */
         .live-clock {
@@ -1346,9 +1332,6 @@
             .top-bar { flex-direction: column; gap: 8px; }
             .top-bar-left { width: 100%; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 5px; }
             .top-bar-left > * { flex: 1; min-width: 0; }
-            .top-bar-left > .team-switcher { flex: none; width: auto; min-width: 0; }
-            .top-bar-actions { flex: 0 1 auto; flex-wrap: nowrap; justify-content: center; min-width: 0; gap: 6px; }
-            .top-bar-actions button { width: auto; flex: none; padding: 0 8px; font-size: 10px; white-space: nowrap; }
             #btn-mode-toggle { flex: 0 1 auto; max-width: 240px; min-width: min-content; }
             .live-clock { display: grid; grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr); width: 100%; height: auto; padding: 0; position: static; transform: none; gap: 4px; margin-left: 0; }
             .container .top-bar { flex-direction: row; flex-wrap: nowrap; align-items: center; }
@@ -2206,8 +2189,9 @@
                         <button type="button" onclick="cerrarMenuCuenta(); abrirDialogoImpresion()" title="Imprimir"><span class="menu-cuenta-ico">🖨️</span><span>Imprimir</span></button>
                         <button type="button" id="menu-install" class="btn-outline no-print" onclick="cerrarMenuCuenta(); instalarPwaTop()" title="Instalar ALISTEO" style="display:none;"><span class="menu-cuenta-ico">📲</span><span>Instalar app</span></button>
                         <button type="button" id="menu-admin" class="btn-outline" onclick="cerrarMenuCuenta(); openAdminModal()" title="Administrar usuarios autorizados" style="display:none;"><span class="menu-cuenta-ico">⚙</span><span>Admin</span></button>
+                        <a class="menu-cuenta-link" href="https://link.mercadopago.cl/alisteo" target="_blank" rel="noopener noreferrer" onclick="cerrarMenuCuenta();"><span class="menu-cuenta-ico">☕</span><span>Apoyar Alisteo</span></a>
                         <div class="menu-cuenta-sep"></div>
-                        <button type="button" onclick="logoutFull()" title="Cerrar sesión"><span class="menu-cuenta-ico">✖</span><span>Cerrar sesión</span></button>
+                        <button type="button" class="menu-cuenta-salir" onclick="logoutFull()" title="Cerrar sesión"><span class="menu-cuenta-ico">✖</span><span>Cerrar sesión</span></button>
                     </div>
                     <div id="menu-cuenta-equipos" style="display:none;">
                         <button type="button" class="menu-cuenta-volver" onclick="pdMenuCuentaVista('main')">‹<span>Volver</span></button>
@@ -3171,6 +3155,11 @@
         </div>
     </div>
 </div>
+
+<footer class="app-footer no-print">
+    <div><a class="app-footer-cafe" href="https://link.mercadopago.cl/alisteo" target="_blank" rel="noopener noreferrer">☕ Invítame un café</a></div>
+    <div class="app-footer-copy">© 2026 Alisteo - N. F. · Todos los derechos reservados</div>
+</footer>
 
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" onerror="this.onerror=null;this.src='https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js'"></script>
 <script>
