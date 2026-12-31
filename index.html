@@ -1857,7 +1857,8 @@
         .print-layout .logo-container img { height: 28px !important; width: auto !important; }
         .print-layout .document-header { font-size: 1.1em; padding: 0 85px !important; line-height: 1.15; }
         .print-layout .header-team-lead { font-size: 1em; }
-        .print-layout .avion-section { margin: 0 0 .65em; box-shadow: none; }
+        .print-layout .print-columnas { display: grid; grid-template-columns: repeat(var(--columnas), minmax(0, 1fr)); align-items: start; gap: 10px; }
+        .print-layout .avion-section { margin: 0 0 .65em; box-shadow: none; break-inside: auto; }
         .print-layout .avion-title { padding: .42em .7em !important; gap: .4em !important; flex-direction: row !important; text-align: left !important; }
         .print-layout .avion-info-main {
             flex-direction: row !important; flex-wrap: wrap !important; align-items: baseline !important;
@@ -1874,7 +1875,7 @@
         .print-layout :is(.task-techs, .task-comment) { font-size: .8em; margin-top: .15em; }
         .print-layout .atencion-badge { padding: 1px 4px; font-size: .75em; }
         .print-job.print-preview { display: block; overflow: auto; }
-        .print-hoja { position: relative; overflow: hidden; }
+        .print-hoja { position: relative; overflow: hidden; contain: strict; margin-inline: auto; }
         .print-hoja .print-layout { position: absolute; inset: 0 auto auto 0; transform-origin: top left; }
         @media screen {
             .print-preview .print-hoja { margin: 12px auto; background: white; box-shadow: 0 2px 12px #0002; }
@@ -1895,7 +1896,7 @@
             .logo-container { position: absolute !important; left: 0 !important; top: 50% !important; transform: translateY(-50%) !important; }
             .document-header { font-size: 1.1em; padding: 0 85px !important; } 
             
-            .avion-section { margin-bottom: 0.65em; box-shadow: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; page-break-inside: avoid; }
+            .avion-section { margin-bottom: 0.65em; box-shadow: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             .avion-title { 
                 background: var(--gradient-primary) !important; color: var(--surface) !important; 
                 padding: 0.42em 0.7em; border-bottom: 1px solid var(--border); gap: 0.4em !important;
@@ -1920,7 +1921,7 @@
             .task-item .tango-link { color: var(--accent); }
             
             .task-container { padding-left: 0 !important; }
-            .task-item { padding: 0.28em 0.5em !important; position: static !important; border-bottom: 1px solid var(--border); page-break-inside: avoid; }
+            .task-item { padding: 0.28em 0.5em !important; position: static !important; border-bottom: 1px solid var(--border); }
             .task-item:nth-child(even) { background-color: #F5F8FB; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             .task-item.completed:nth-child(even) { background-color: var(--surface-alt); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             .task-item.completed:nth-child(odd) { background-color: var(--surface); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -2948,6 +2949,7 @@
     <div class="modal-content" style="max-width: 320px;">
         <div class="modal-header">🖨️ IMPRIMIR</div>
         <div style="margin: 14px 0 18px; font-size: 12px; font-weight: bold; color: var(--primary); text-align: center;">¿EN CUÁNTAS PÁGINAS?</div>
+        <p class="team-note" style="margin:0 0 12px; text-align:center;">Con 1 página, se ajusta el tamaño para que quepa la programación completa.</p>
         <div id="print-mobile-note" class="team-note" style="display:none; margin:0 0 12px; text-align:center;">EN EL CELULAR SE ABRIRÁ UNA HOJA NUEVA. ALLÍ PODRÁS IMPRIMIR O GUARDAR COMO PDF.</div>
         <div class="modal-footer" style="border:none; padding-top:0; gap:8px;">
             <button class="btn-outline btn-modal-action" onclick="cerrarDialogoImpresion()">CANCELAR</button>
@@ -18677,81 +18679,136 @@ function openEditGroupTechs(groupTitle) {
 
     
 
-    // ─── AJUSTE DE LA IMPRESIÓN A UNA HOJA ──────────────────────────────────
-    // La escala sale de MEDIR el contenido, y hay que medirlo AL ANCHO CON EL QUE SE
-    // VA A IMPRIMIR, que es el de la hoja. Medir con el ancho de la ventana (375px en
-    // un celular) hace que cada linea envuelva al doble de veces, la altura medida sale
-    // casi el doble y la escala se cae a la mitad: por eso en pantalla chica la
-    // impresion salia comprimida de mas. El ancho de la hoja no depende de la pantalla.
-    // Datos de la hoja, los mismos de @media print: 216mm x 279mm con 1.2cm de margen.
-    const HOJA_ANCHO_MM = 216, HOJA_ALTO_MM = 279, HOJA_MARGEN_MM = 12;
-    const MM_A_PX = 96 / 25.4;                                            // 1mm a 96dpi
-    const IMPRESION_ANCHO_PX = Math.round((HOJA_ANCHO_MM - 2 * HOJA_MARGEN_MM) * MM_A_PX) - 6; // 720px
-    const IMPRESION_ALTO_PX = (HOJA_ALTO_MM - 2 * HOJA_MARGEN_MM - 8) * MM_A_PX;                // 933px, con 8mm de holgura
-    const IMPRESION_FONT_PX = 15;                                         // --print-font-size sin escala
-    function getPrintScale(paginas) {
-        const p = paginas || window.__printPaginas || 1;
-        const printArea = document.getElementById('print-area');
+    // ─── IMPRESIÓN ────────────────────────────────────────────────────────
+    // Medidas útiles deliberadamente menores que una hoja carta con sus márgenes.
+    const IMPRESION_ALTO_PX = 245 * 96 / 25.4;
+    let trabajoImpresion = null;
 
-        const m = document.createElement('div');
-        m.style.cssText = `position:absolute;top:-99999px;left:0;visibility:hidden;`;
-        m.style.width = IMPRESION_ANCHO_PX + 'px';
-        m.style.fontSize = IMPRESION_FONT_PX + 'px';
-        m.style.lineHeight = '1.15';   // el mismo line-height que usa @media print
-
-        const c = printArea.cloneNode(true);
-        c.querySelectorAll('.no-print, .leader-only').forEach(el => el.remove());
-        c.style.zoom = '';
-        m.appendChild(c);
-        document.body.appendChild(m);
-
-        const h = m.scrollHeight;
-        document.body.removeChild(m);
-
-        // Margen de seguridad (0.95) para compensar gaps de page-break-inside: avoid
-        // que la medicion no captura. Asi se evita el desborde a una pagina extra.
-        const margenSeguridad = 0.95;
-        const objetivo = IMPRESION_ALTO_PX * p * margenSeguridad;
-        // Sin minimo artificial: escala lo necesario para que quepa. Piso muy bajo
-        // solo para evitar texto ilegible; el aviso al usuario se maneja aparte.
-        const minScale = 0.25;
-        if (h <= objetivo) return 1;
-        return Math.max((objetivo / h), minScale);
+    function dividirImpresion(contenido) {
+        const bloques = Array.from(contenido.querySelector('#aviones-container').children);
+        const mitad = contenido.getBoundingClientRect().top + contenido.offsetHeight / 2;
+        let corte = null;
+        bloques.forEach((bloque, i) => {
+            const filas = Array.from(bloque.querySelectorAll('.task-container > .task-item'));
+            const puntos = i === 0 ? filas.slice(1) : [bloque, ...filas.slice(1)];
+            puntos.forEach(punto => {
+                const distancia = Math.abs(punto.getBoundingClientRect().top - mitad);
+                if (!corte || distancia < corte.distancia) corte = { i, fila: filas.indexOf(punto), distancia };
+            });
+        });
+        if (!corte) return null;
+        const segunda = contenido.cloneNode(true);
+        const bloquesSiguientes = Array.from(segunda.querySelector('#aviones-container').children);
+        const { i, fila } = corte;
+        bloques.slice(fila < 0 ? i : i + 1).forEach(bloque => bloque.remove());
+        bloquesSiguientes.slice(0, i).forEach(bloque => bloque.remove());
+        if (fila >= 0) {
+            const recortar = (bloque, inicio, fin) => Array.from(bloque.querySelectorAll('.task-container > .task-item'))
+                .slice(inicio, fin).forEach(tarea => tarea.remove());
+            recortar(bloques[i], fila);
+            recortar(bloquesSiguientes[i], 0, fila);
+        }
+        contenido.querySelector('#group-messages-bottom').remove();
+        segunda.querySelector('#group-messages-top').remove();
+        return segunda;
     }
 
-    // Escala necesaria SIN piso, para decidir si avisar al usuario.
-    function escalaNecesaria(paginas) {
-        const p = paginas || window.__printPaginas || 1;
-        const printArea = document.getElementById('print-area');
-        const m = document.createElement('div');
-        m.style.cssText = `position:absolute;top:-99999px;left:0;visibility:hidden;`;
-        m.style.width = IMPRESION_ANCHO_PX + 'px';
-        m.style.fontSize = IMPRESION_FONT_PX + 'px';
-        m.style.lineHeight = '1.15';
-        const c = printArea.cloneNode(true);
-        c.querySelectorAll('.no-print, .leader-only').forEach(el => el.remove());
-        c.style.zoom = '';
-        m.appendChild(c);
-        document.body.appendChild(m);
-        const h = m.scrollHeight;
-        document.body.removeChild(m);
-        const objetivo = IMPRESION_ALTO_PX * p * 0.95;
-        if (h <= objetivo) return 1;
-        return objetivo / h;
+    function componerColumnasImpresion(listado, bloques, cantidad) {
+        listado.classList.toggle('print-columnas', cantidad > 1);
+        listado.style.setProperty('--columnas', cantidad);
+        if (cantidad === 1) {
+            listado.replaceChildren(...bloques);
+            return;
+        }
+        const columnas = Array.from({length: cantidad}, () => document.createElement('div'));
+        listado.replaceChildren(...columnas);
+        columnas[0].append(...bloques);
+        const alturas = bloques.map(bloque => bloque.offsetHeight + (parseFloat(getComputedStyle(bloque).marginBottom) || 0));
+        let restante = alturas.reduce((total, altura) => total + altura, 0);
+        let columna = 0, acumulado = 0;
+        bloques.forEach((bloque, i) => {
+            const altura = alturas[i];
+            if (columna < cantidad - 1 && acumulado && acumulado + altura / 2 > restante / (cantidad - columna)) {
+                restante -= acumulado;
+                acumulado = 0;
+                columna++;
+            }
+            columnas[columna].appendChild(bloque);
+            acumulado += altura;
+        });
+    }
+
+    function prepararImpresion(paginas) {
+        const trabajo = document.createElement('div');
+        trabajo.className = 'print-job print-medir';
+        const contenido = document.getElementById('print-area').cloneNode(true);
+        contenido.className = 'print-layout';
+        // El Gantt es interactivo; su versión en papel es el listado por avión.
+        if (currentViewMode === 'timeline') render(contenido.querySelector('#aviones-container'), 'default');
+        contenido.querySelectorAll('.no-print, .leader-only').forEach(el => el.remove());
+        trabajo.appendChild(contenido);
+        document.body.appendChild(trabajo);
+        try {
+            const hojas = [contenido];
+            if (paginas === 2 && contenido.scrollHeight > IMPRESION_ALTO_PX) {
+                const segunda = dividirImpresion(contenido);
+                if (segunda) {
+                    hojas.push(segunda);
+                    trabajo.appendChild(segunda);
+                }
+            }
+            // Escalar el bloque completo, no solo la letra. El navegador pagina
+            // la caja en sus dimensiones finales y no puede partir el listado.
+            const listados = hojas.map(hoja => hoja.querySelector('#aviones-container'));
+            const bloques = listados.map(lista => Array.from(lista.children));
+            const ancho = contenido.offsetWidth;
+            const medir = columnas => {
+                listados.forEach((lista, i) => componerColumnasImpresion(lista, bloques[i], columnas));
+                const alturas = hojas.map(hoja => Math.max(hoja.scrollHeight, hoja.offsetHeight) + 2);
+                const anchoReal = Math.max(ancho, ...hojas.map(hoja => hoja.scrollWidth));
+                return { columnas, alturas, anchoReal, escala: Math.min(1, ancho / anchoReal, IMPRESION_ALTO_PX / Math.max(...alturas)) };
+            };
+            let ajuste = medir(1);
+            if (ajuste.escala < 0.75) {
+                // En turnos largos, ocupar el ancho con columnas puede conservar
+                // mejor la legibilidad que reducir una sola lista alta.
+                for (const columnas of [2, 3]) {
+                    if (bloques.some(lista => lista.length < columnas)) break;
+                    const candidato = medir(columnas);
+                    if (candidato.escala > ajuste.escala) ajuste = candidato;
+                }
+            }
+            listados.forEach((lista, i) => componerColumnasImpresion(lista, bloques[i], ajuste.columnas));
+            hojas.forEach((layout, i) => {
+                layout.removeAttribute('id');
+                layout.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+                layout.querySelectorAll('[onclick]').forEach(el => el.removeAttribute('onclick'));
+                const hoja = document.createElement('div');
+                hoja.className = 'print-hoja';
+                hoja.style.width = Math.ceil(ajuste.anchoReal * ajuste.escala) + 'px';
+                hoja.style.height = Math.ceil(ajuste.alturas[i] * ajuste.escala) + 'px';
+                layout.style.transform = `scale(${ajuste.escala})`;
+                hoja.appendChild(layout);
+                trabajo.appendChild(hoja);
+            });
+            trabajo.classList.remove('print-medir');
+            return trabajo;
+        } catch (e) {
+            trabajo.remove();
+            throw e;
+        }
     }
 
     window.addEventListener('beforeprint', () => {
-        if (!window.__printPaginas) window.__printPaginas = 1;
-        const s = getPrintScale(window.__printPaginas);
-        document.documentElement.style.setProperty('--print-font-size', (IMPRESION_FONT_PX * s) + 'px');
+        if (!trabajoImpresion && sessionUser() && document.getElementById('login-obligatorio').style.display === 'none') {
+            trabajoImpresion = prepararImpresion(1);
+        }
     });
-
     window.addEventListener('afterprint', () => {
-        document.documentElement.style.removeProperty('--print-font-size');
-        window.__printPaginas = null;
+        trabajoImpresion?.remove();
+        trabajoImpresion = null;
     });
 
-    // Interceptar atajo de teclado (mejor esfuerzo)
     document.addEventListener('keydown', (e) => {
         if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) {
             e.preventDefault();
@@ -18759,106 +18816,72 @@ function openEditGroupTechs(groupTitle) {
         }
     });
 
-    function aplicarEscalaImpresion(paginas) {
-        const s = getPrintScale(paginas);
-        document.documentElement.style.setProperty('--print-font-size', (IMPRESION_FONT_PX * s) + 'px');
-    }
     function esImpresionMovil() {
         return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '')
             || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     }
     function abrirDialogoImpresion() {
+        if (!sessionUser() || document.getElementById('login-obligatorio').style.display !== 'none') return;
         const m = document.getElementById('print-dialog');
         const nota = document.getElementById('print-mobile-note');
         const fallback = document.getElementById('print-mobile-fallback');
-        if (nota) {
-            nota.textContent = 'EN EL CELULAR SE ABRIRÁ UNA HOJA NUEVA. ALLÍ PODRÁS IMPRIMIR O GUARDAR COMO PDF.';
-            nota.style.display = esImpresionMovil() ? 'block' : 'none';
-        }
-        // Cada intento nuevo parte limpio; el enlace solo aparece si el navegador
-        // bloquea la apertura automática de la hoja.
-        if (fallback) fallback.style.display = 'none';
-        if (m) m.style.display = 'block';
+        nota.textContent = 'EN EL CELULAR SE ABRIRÁ UNA HOJA NUEVA. ALLÍ PODRÁS IMPRIMIR O GUARDAR COMO PDF.';
+        nota.style.display = esImpresionMovil() ? 'block' : 'none';
+        fallback.style.display = 'none';
+        m.style.display = 'block';
     }
     function cerrarDialogoImpresion() {
-        const m = document.getElementById('print-dialog');
-        if (m) m.style.display = 'none';
+        document.getElementById('print-dialog').style.display = 'none';
     }
     let impresionFallbackUrl = null;
-    function htmlImpresionMovil(paginas) {
-        const area = document.getElementById('print-area');
-        if (!area) throw new Error('NO HAY CONTENIDO PARA IMPRIMIR');
-        const copia = area.cloneNode(true);
-        copia.querySelectorAll('.no-print, .leader-only').forEach(el => el.remove());
-        const escala = getPrintScale(paginas);
+
+    function abrirImpresionMovil(trabajo) {
+        trabajo.classList.add('print-preview');
         const estilos = Array.from(document.querySelectorAll('style')).map(s => s.textContent).join('\n');
-        // La hoja independiente funciona también en una PWA instalada, donde llamar
-        // window.print() sobre la ventana principal puede no hacer nada en iOS/Android.
-        return '<!DOCTYPE html><html lang="es" style="--print-font-size:' + (IMPRESION_FONT_PX * escala) + 'px"><head>'
+        const html = '<!DOCTYPE html><html lang="es"><head>'
             + '<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             + '<base href="' + escapeAttr(document.baseURI) + '">'
             + '<title>Programación Diaria · Imprimir / PDF</title><style>' + estilos + '</style>'
-            + '<style>.print-doc-tools{position:sticky;top:0;z-index:9999;display:flex;justify-content:center;gap:10px;align-items:center;padding:12px;background:#fff;border-bottom:2px solid #2A0087;box-shadow:0 2px 8px #0002}.print-doc-tools button{height:40px;padding:0 18px;border:0;border-radius:10px;background:#2A0087;color:#fff;font-weight:800}.print-doc-tools span{font-size:10px;color:#526176}@media print{.print-doc-tools{display:none!important}}</style></head><body>'
-            + '<div class="print-doc-tools"><button type="button" onclick="window.print()">🖨️ IMPRIMIR / GUARDAR PDF</button><span>SI NO SE ABRE SOLO, TOCA ESTE BOTÓN</span></div>'
-            + '<div class="container">' + copia.outerHTML + '</div>'
+            + '<style>.print-doc-tools{position:sticky;top:0;z-index:9999;display:flex;justify-content:center;gap:10px;align-items:center;padding:12px;background:#fff;border-bottom:2px solid #2A0087;box-shadow:0 2px 8px #0002}.print-doc-tools button{height:40px;padding:0 18px;border-radius:10px;background:#2A0087;color:#fff;font-weight:800}.print-doc-tools span{font-size:10px;color:#526176}</style></head><body>'
+            + '<div class="print-doc-tools no-print"><button type="button" onclick="window.print()">IMPRIMIR / GUARDAR PDF</button><span>SI NO SE ABRE SOLO, TOCA ESTE BOTÓN</span></div>'
+            + trabajo.outerHTML
             + '<script>window.addEventListener("load",function(){setTimeout(function(){window.print();},600);});<\/script></body></html>';
-    }
-    function abrirImpresionMovil(paginas) {
-        const html = htmlImpresionMovil(paginas);
-        // Abrir sobre el gesto del usuario, antes de cualquier temporizador, reduce
-        // los bloqueos de ventanas emergentes en Safari y Chrome móvil.
+        // Abrir en el mismo gesto del usuario; si se bloquea, ofrecer un enlace.
         const hoja = window.open('', '_blank');
         if (hoja) {
             hoja.document.open();
             hoja.document.write(html);
             hoja.document.close();
-            return true;
+            return;
         }
-        // Si el navegador bloquea window.open, un enlace activado por otro toque sí
-        // puede abrir el documento. El blob conserva exactamente la misma impresión.
         if (impresionFallbackUrl) URL.revokeObjectURL(impresionFallbackUrl);
         impresionFallbackUrl = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
         const fallback = document.getElementById('print-mobile-fallback');
         const nota = document.getElementById('print-mobile-note');
-        if (fallback) {
-            fallback.href = impresionFallbackUrl;
-            fallback.style.display = 'inline-flex';
-        }
-        if (nota) {
-            nota.textContent = 'EL NAVEGADOR BLOQUEÓ LA APERTURA AUTOMÁTICA. TOCA "ABRIR HOJA PARA IMPRIMIR / PDF".';
-            nota.style.display = 'block';
-        }
-        const dialogo = document.getElementById('print-dialog');
-        if (dialogo) dialogo.style.display = 'block';
-        return false;
+        fallback.href = impresionFallbackUrl;
+        fallback.style.display = 'inline-flex';
+        nota.textContent = 'TOCA "ABRIR HOJA PARA IMPRIMIR / PDF" PARA CONTINUAR.';
+        nota.style.display = 'block';
+        document.getElementById('print-dialog').style.display = 'block';
     }
+
     function confirmarImpresion(paginas) {
-        window.__printPaginas = paginas;
         cerrarDialogoImpresion();
-        // Si no cabe con texto legible, avisar y dejar decidir al usuario.
-        const escalaRaw = escalaNecesaria(paginas);
-        if (escalaRaw < 0.25) {
-            const forzar = confirm('El contenido no cabe en ' + paginas + ' página(s) con texto legible. ¿Imprimir igual (texto muy pequeño)?');
-            if (!forzar) {
-                const mas = confirm('¿Usar ' + (paginas + 1) + ' páginas en su lugar?');
-                if (mas) {
-                    window.__printPaginas = paginas + 1;
-                } else {
-                    window.__printPaginas = null;
-                    return;
-                }
-            }
-        }
+        trabajoImpresion?.remove();
+        trabajoImpresion = null;
         try {
+            trabajoImpresion = prepararImpresion(paginas);
             if (esImpresionMovil()) {
-                abrirImpresionMovil(window.__printPaginas);
+                abrirImpresionMovil(trabajoImpresion);
+                trabajoImpresion.remove();
+                trabajoImpresion = null;
             } else {
-                aplicarEscalaImpresion(window.__printPaginas);
                 window.print();
             }
         } catch (e) {
             console.error('ERROR AL PREPARAR LA IMPRESIÓN:', e);
-            document.documentElement.style.removeProperty('--print-font-size');
+            trabajoImpresion?.remove();
+            trabajoImpresion = null;
             showToast('⚠️ NO SE PUDO PREPARAR LA IMPRESIÓN (' + (e.message || e) + ')');
         }
     }
