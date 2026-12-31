@@ -7,7 +7,7 @@
 // Al publicar una versión nueva hay que subir el número de VERSION: eso borra
 // los cachés viejos y fuerza a los clientes a tomar los recursos nuevos.
 
-const VERSION = '2.0-print.1';
+const VERSION = '2.0-panel.1';
 const ESPERA_HTML_MS = 650;
 const CACHE_PREFIX = `alisteo:${self.registration.scope}:`;
 const CACHE_APP = `${CACHE_PREFIX}${VERSION}-app`;

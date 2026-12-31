@@ -1688,7 +1688,6 @@
             border: 1.5px solid color-mix(in srgb, var(--primary) 45%, var(--border));
             background: var(--surface); color: var(--primary); min-width: 170px; box-sizing: border-box;
         }
-        .panel-team-hint { font-size: 9px; font-weight: 700; color: var(--muted, var(--text-muted)); }
         .wp-file {
             display: flex; align-items: flex-start; gap: 7px; flex-wrap: wrap;
             margin: 0 0 10px; padding: 7px 9px; border-radius: 5px;
@@ -2836,9 +2835,8 @@
         </div>
 
         <div class="panel-team-row no-print" id="panel-team-row" style="display:none;">
-            <span class="panel-team-label">🗂️ VES TODOS · ELIGE CUÁL GESTIONAS:</span>
-            <select id="panel-team-sel" class="panel-team-sel" onchange="cambiarEquipoGestionado(this.value)" title="Todo lo que edites aquí va a la programación de este equipo"></select>
-            <span class="panel-team-hint" id="panel-team-hint"></span>
+            <label class="panel-team-label" for="panel-team-sel">Gestionar</label>
+            <select id="panel-team-sel" class="panel-team-sel" onchange="cambiarEquipoGestionado(this.value)" title="Equipo del panel de control"></select>
         </div>
 
         <div id="search-results" class="leader-search-results" style="display:none; max-height: 400px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); padding: 10px;"></div>
@@ -4289,9 +4287,7 @@
         return equiposAVisitar().filter(t => puedeEditarTurnoEn(t));
     }
     function equipoEnEdicion() {
-        const sel = document.getElementById('panel-team-sel');
-        if (!vistaTodos) return currentTeam;
-        return (sel && sel.value) ? sel.value : currentTeam;
+        return currentTeam;
     }
     // En la vista de todos, las variables de escritura (avionesData, shiftTechs,
     // dbRefs) tienen que apuntar al equipo elegido. Si algo las despegó —por
@@ -4306,17 +4302,29 @@
     }
     function resubscribirGlobalTechsYPredef() {
         if (unsubGlobalTechs) { try { unsubGlobalTechs(); } catch (e) {} }
+        if (unsubGlobalTechTurnos) { try { unsubGlobalTechTurnos(); } catch (e) {} }
         if (unsubPredefTasks) { try { unsubPredefTasks(); } catch (e) {} }
+        const equipo = currentTeam;
+        globalTechs = [];
+        globalTechTurnos = {};
+        predefTasks = [];
+        equipoSheetTechs = [];
+        equipoSheetTechsLoaded = false;
+        updateGlobalTechsUI();
+        updatePredefTasksUI();
         unsubGlobalTechs = onValue(globalTechsRef(), (snapshot) => {
+            if (equipo !== currentTeam) return;
             globalTechs = snapshot.val() || [];
             updateGlobalTechsUI();
+            ensureAddTechDatalist();
         }, readErr);
-        if (unsubGlobalTechTurnos) { try { unsubGlobalTechTurnos(); } catch (e) {} }
         unsubGlobalTechTurnos = onValue(ref(db, datosPath() + '/global_tech_turnos'), (snapshot) => {
+            if (equipo !== currentTeam) return;
             globalTechTurnos = snapshot.val() || {};
             updateGlobalTechsUI();
         }, readErr);
         unsubPredefTasks = onValue(predefTasksRef(), (snapshot) => {
+            if (equipo !== currentTeam) return;
             predefTasks = snapshot.val() || [];
             updatePredefTasksUI();
         }, readErr);
@@ -4324,22 +4332,24 @@
 
     function ligarEquipo(team) {
         if (!team) return;
+        const cambioEquipo = team !== currentTeam;
         currentTeam = team;                                     // permisos y rutas siguen al elegido
-        dbRefs = turnosRefs[team] || dbRefs;                    // refs de escritura de ese equipo
-        const d = turnoDatos[team] = turnoDatos[team] || { aviones: [], techs: [], header: {}, plan: null };
-        d.aviones = d.aviones || []; d.techs = d.techs || []; d.header = d.header || {};
+        dbRefs = turnosRefs[team] || {};
+        const d = turnoDatos[team] = turnoDatos[team] || { aviones: [], techs: [], header: null, plan: null };
+        d.aviones = d.aviones || []; d.techs = d.techs || [];
         // las variables de siempre pasan a apuntar a este equipo: la lista que se
         // ve junta NO cambia, porque en la vista de todos se dibuja desde turnoDatos
-        avionesData = d.aviones; shiftTechs = normalizeTechs(d.techs); shiftState = d.header;
+        avionesData = d.aviones; shiftTechs = normalizeTechs(d.techs);
         shiftPlan = d.plan || null;
+        if (cambioEquipo) activeCodeFilter = '';
+        actualizarCabeceraPanel(d.header);
         if (plannerModalAbierto) plannerRender();
-        // el título del grupo de actividades también es de cada turno
-        actividadGrupoTitulo = d.header.actividadTitulo || '⭐ ACTIVIDADES EXTRA';
-        render(); renderTechPills(); renderGroupMessages(); updateTechFilterDropdown();
-        updateLockUI(); aplicarPoderesUI();
-        // En vista de todos el equipo gestionado puede cambiar; hay que re-suscribir
-        // la base global y las tareas predefinidas para que apunten al equipo correcto.
-        if (vistaTodos) resubscribirGlobalTechsYPredef();
+        if (cambioEquipo && vistaTodos && dataAttached) resubscribirGlobalTechsYPredef();
+        aplicarPoderesUI();
+        renderTechPills();
+        renderGroupMessages();
+        updateTechFilterDropdown();
+        render();
     }
     function pintarSelectorGestion() {
         const row = document.getElementById('panel-team-row');
@@ -4348,30 +4358,14 @@
         const lista = equiposGestionables();
         if (!vistaTodos || !lista.length) { row.style.display = 'none'; return; }
         row.style.display = 'flex';
-        sel.innerHTML = lista.map(t => `<option value="${escapeAttr(t)}"${t === currentTeam ? ' selected' : ''}>${escapeHtml(equipoNombre(t))}</option>`).join('');
-        // Si el equipo actual no es gestionable en la vista de todos, adoptar el primero
-        // de la lista para que el panel de control muestre datos de inmediato.
-        if (lista.indexOf(currentTeam) === -1 && lista.length) {
-            currentTeam = lista[0];
-            ligarEquipo(currentTeam);
-            renderHeaderTodos();
-            updateRolSyncButton();
-        }
+        const soloLectura = !lista.includes(currentTeam);
+        const opciones = soloLectura ? [currentTeam, ...lista] : lista;
+        sel.innerHTML = opciones.map(t => `<option value="${escapeAttr(t)}"${t === currentTeam ? ' selected' + (soloLectura ? ' disabled' : '') : ''}>${escapeHtml(equipoNombre(t))}</option>`).join('');
     }
-    async function cambiarEquipoGestionado(team) {
-        // traemos el header antes de ligar el equipo, para que el botón de
-        // abrir/cerrar turno refleje el estado real desde el primer momento
-        try {
-            const refs = turnosRefs[team];
-            if (refs && refs.header) {
-                const h = (await get(refs.header)).val() || {};
-                const d = turnoDatos[team] = turnoDatos[team] || { aviones: [], techs: [], header: {} };
-                d.header = h;
-            }
-        } catch (e) {}
-        ligarEquipo(team);
-        renderHeaderTodos();
-        updateRolSyncButton();
+    function cambiarEquipoGestionado(team) {
+        if (!vistaTodos || !equiposGestionables().includes(team)) return;
+        if (equipoFiltradoTodos) equipoFiltradoTodos = team;
+        aplicarFiltroEquiposTodos(team);
     }
     // ¿Está ese turno cerrado para mí? En la vista de todos se pregunta por el
     // equipo de la tarjeta, no por el que se está gestionando.
@@ -4699,7 +4693,7 @@
         if (vistaTodos) return mios;
         return currentTeam ? [currentTeam] : mios.slice(0, 1);
     }
-    // Filtro de pantalla: las suscripciones y el equipo de gestión siguen intactos.
+    // El filtro cambia lo visible sin perder las suscripciones de los demás equipos.
     function equiposEnPantalla() {
         const equipos = equiposAVisitar();
         return vistaTodos && equipos.includes(equipoFiltradoTodos) ? [equipoFiltradoTodos] : equipos;
@@ -4757,6 +4751,12 @@
     }
     function switchTeam(id) {
         if (!id) return;
+        const copiasDelTurno = {};
+        if (!sinEnlaceReal() && cicloEscucha?.fecha === viewingDate && cicloEscucha.turno === activeTurno) {
+            for (const [equipo, {recibido}] of Object.entries(cicloEscucha.equipos)) {
+                if (recibido.aviones && recibido.techs && recibido.header) copiasDelTurno[equipo] = turnoDatos[equipo];
+            }
+        }
         if (id === EQUIPO_TODOS) {
             if (vistaTodos) return;
             if (equiposDeUsuario(sessionUser()).filter(t => equipoActivo(t)).length < 2) {
@@ -4771,12 +4771,13 @@
             if (gestionables.length && gestionables.indexOf(currentTeam) === -1) {
                 currentTeam = gestionables[0];
             }
+            searchCache = null;
+            closeSearch();
             // en esta vista el panel se abre si puede programar en algun equipo
             if (puedePanelEnTodos()) activateLeaderUI();
             else if (panelAbierto) deactivateLeaderUI();
             pintarVistaDeTodos();
-            if (dataAttached) { detachData(); attachData(); } else updateTeamSwitcher();
-            showToast('📚 VIENDO TODOS LOS EQUIPOS · PARA GESTIONAR, ELIGE EL EQUIPO EN EL PANEL');
+            if (dataAttached) { detachData(); attachData(copiasDelTurno); } else updateTeamSwitcher();
             return;
         }
         if (!equiposDeUsuario(sessionUser()).includes(id) || !equipoActivo(id)) {
@@ -4786,15 +4787,16 @@
         const veniaDeTodos = vistaTodos;
         if (vistaTodos) {
             vistaTodos = false;
+            equipoFiltradoTodos = '';
             try { localStorage.removeItem(LS_TODOS); } catch (e) {}
         }
         if (id === currentTeam && !veniaDeTodos) { pintarVistaDeTodos(); updateTeamSwitcher(); return; }
-        currentTeam = id;
         activeCodeFilter = '';
+        ligarEquipo(id);
         try { localStorage.setItem(LS_EQUIPO, id); } catch (e) {}
         // Cambiar de equipo no cambia la sesión.
         searchCache = null;
-        if (typeof clearSearch === 'function') { try { clearSearch(); } catch (e) {} }
+        closeSearch();
         // Los roles son por equipo: hay que recalcular SIEMPRE el estado de lider/admin.
         // Si en un equipo es técnico y en otro es admin, al cambiar debe aparecer el botón.
         if (puedePanel()) activateLeaderUI();
@@ -4803,10 +4805,9 @@
         const btnSalir = document.getElementById('btn-logout');
         if (btnSalir && sessionUser()) btnSalir.style.display = 'inline-flex';
         updateAdminUI();
-        if (dataAttached) { detachData(); attachData(); }
+        if (dataAttached) { detachData(); attachData(copiasDelTurno); }
         else renderTeamSwitcher();
         pintarVistaDeTodos();
-        showToast('EQUIPO: ' + equipoNombre(id).toUpperCase());
     }
     // Todo lo que cambia según se esté viendo un equipo o la lista de todos se
     // decide acá, en un solo lugar: la cabecera, la tira de equipos y qué botones
@@ -4817,21 +4818,14 @@
         // pendiente), asi que hay que volver a calcularlo al cambiar de vista
         seguroCompartidas(renderBotonCompartidas);
         if (vistaTodos) {
-            // los mensajes son del turno de un equipo: juntados con la programación
-            // de todos meterían la advertencia de un turno en medio de otro
-            groupMessages = [];
-            // se adopta el equipo con el que se venía: el panel necesita a quién
-            // apuntarle para poder gestionar sin salir de esta vista
             ligarEquipo(equipoEnEdicion());
-            renderGroupMessages();
         }
         actualizarTiraEquipos();
         if (panelAbierto) aplicarPoderesUI();
         render();
         if (!vistaTodos) {
             // al volver a un equipo, la cabecera vuelve a ser la de ese turno
-            const h = (turnoDatos[currentTeam] || {}).header;
-            if (h) aplicarHeaderEquipo(currentTeam, h);
+            aplicarHeaderEquipo(currentTeam, turnoDatos[currentTeam]?.header ?? null, true);
             // también hay que repintar las pastillas de técnicos, porque en la vista
             // de todos no se actualizan (no tienen un solo equipo propio)
             renderTechPills();
@@ -4840,13 +4834,22 @@
         }
         updateTechFilterDropdown();
     }
-    function aplicarFiltroEquiposTodos() {
+    function aplicarFiltroEquiposTodos(equipo = equipoFiltradoTodos) {
+        const gestionables = equiposGestionables();
+        const destino = equipo || (gestionables.length && !gestionables.includes(currentTeam) ? gestionables[0] : currentTeam);
+        if (destino !== currentTeam) {
+            ligarEquipo(destino);
+            try { localStorage.setItem(LS_EQUIPO, destino); } catch (e) {}
+            pdAuthRecordarContexto();
+        } else {
+            updateTechFilterDropdown();
+            render();
+            renderGroupMessages();
+        }
         document.querySelectorAll('#todos-strip [data-equipo]').forEach(btn => {
             btn.setAttribute('aria-pressed', String(btn.dataset.equipo === equipoFiltradoTodos));
         });
         renderHeaderTodos();
-        updateTechFilterDropdown();
-        render();
     }
     function alternarEquipoVisible(btn) {
         const equipo = btn.dataset.equipo;
@@ -4894,16 +4897,16 @@
         const fecha = d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase().replace(/\sDE\s(\d{4})$/, ' DEL $1');
         let nAv = 0, nPend = 0;
         const visibles = equiposEnPantalla();
-        const alcance = visibles.length === 1 ? ' · MOSTRANDO ' + equipoNombre(visibles[0]).toUpperCase() : '';
+        const alcance = visibles.length === 1 ? equipoNombre(visibles[0]) : 'Todos los equipos';
         visibles.forEach(t => {
             const a = (turnoDatos[t] || {}).aviones || [];
             nAv += a.filter(x => !x.isActivity).length;
             nPend += a.reduce((s, x) => s + (x.tareas || []).filter(y => !y.done).length, 0);
         });
         h.innerHTML = '<span class="header-main"><span class="header-turno">' + escapeHtml(String(activeTurno).toUpperCase())
-            + ' · TODOS LOS EQUIPOS' + escapeHtml(alcance) + '</span><span class="header-divider">|</span><span class="header-date">' + escapeHtml(fecha) + '</span></span>'
+            + ' · ' + escapeHtml(alcance.toUpperCase()) + '</span><span class="header-divider">|</span><span class="header-date">' + escapeHtml(fecha) + '</span></span>'
             + '<span class="header-team-lead">' + nAv + ' AVIÓN' + (nAv === 1 ? '' : 'ES') + ' · ' + nPend + ' TAREAS PENDIENTES</span>';
-        document.title = 'Todos los equipos · ' + activeTurno + ' - ' + partesFecha[2] + '/' + partesFecha[1] + '/' + partesFecha[0].slice(2);
+        document.title = alcance + ' · ' + activeTurno + ' - ' + partesFecha[2] + '/' + partesFecha[1] + '/' + partesFecha[0].slice(2);
     }
 
     // ¿El registro de roles por equipo tiene algún rol activo? Solo se consideran
@@ -6036,19 +6039,13 @@
         ver('leader-field-jefe', hayEquipo && puedeLiderarEn(ed));
         ver('leader-field-techs', hayEquipo && puedeCargarTecnicosEn(ed));
         const ocultarAvion = currentViewMode === 'tech' || currentViewMode === 'tech-group';
-        ver('btn-add-avion', !ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : puedePlanificar()));
-        ver('btn-add-tech-view', ocultarAvion && (esVistaTodos ? puedePanelEnTodos() : puedeCargarTecnicos()));
+        ver('btn-add-avion', !ocultarAvion && hayEquipo && puedePlanificar());
+        ver('btn-add-tech-view', ocultarAvion && hayEquipo && puedeCargarTecnicos());
         ver('btn-add-activity', hayEquipo && puedeLiderarEn(ed));
         ver('btn-add-message', hayEquipo && puedeLiderarEn(ed));
         const pills = document.getElementById('tech-pills-container');
         if (pills) pills.style.display = hayEquipo ? '' : 'none';
         pintarSelectorGestion();
-        const hint = document.getElementById('panel-team-hint');
-        if (hint) {
-            hint.textContent = esVistaTodos && hayEquipo
-                ? 'Lo que edites aquí se guarda en ' + String(equipoNombre(ed)).toUpperCase()
-                : '';
-        }
         updateLockUI();
         updateRolSyncButton();
     }
@@ -7102,12 +7099,16 @@
         return tieneAlgunRol(u);
     }
     // ── Gestor de listeners de datos: conectados solo cuando hay acceso real ──
-    function attachData() {
+    function attachData(copiasDelTurno) {
         if (dataAttached) return;
         dataAttached = true;
         monitorConexion();
         // El equipo se resuelve ANTES de suscribirse: las rutas dependen de él.
         updateTeamSwitcher();
+        if (vistaTodos && !equipoFiltradoTodos) {
+            const gestionables = equiposGestionables();
+            if (gestionables.length && !gestionables.includes(currentTeam)) currentTeam = gestionables[0];
+        }
         staticUnsubs.push(
             onValue(equiposRef, (snapshot) => {
                 equiposFicha = snapshot.val() || {};
@@ -7122,20 +7123,8 @@
                 seguroCompartidas(attachCompartidas);
             }, readErr)
         );
-        unsubGlobalTechs = onValue(globalTechsRef(), (snapshot) => {
-            globalTechs = snapshot.val() || [];
-            updateGlobalTechsUI();
-            ensureAddTechDatalist();
-        }, readErr);
-        unsubGlobalTechTurnos = onValue(ref(db, datosPath() + '/global_tech_turnos'), (snapshot) => {
-            globalTechTurnos = snapshot.val() || {};
-            updateGlobalTechsUI();
-        }, readErr);
-        unsubPredefTasks = onValue(predefTasksRef(), (snapshot) => {
-            predefTasks = snapshot.val() || [];
-            updatePredefTasksUI();
-        }, readErr);
-        listenToTurno(activeTurno);
+        resubscribirGlobalTechsYPredef();
+        listenToTurno(activeTurno, copiasDelTurno);
         seguroCompartidas(attachCompartidas);
     }
 
@@ -7153,9 +7142,12 @@
         seguroCompartidas(detachCompartidas);
         avionesData = [];
         shiftTechs = [];
-        groupMessages = [];
+        shiftPlan = null;
+        dbRefs = {};
+        cancelarEdicionTL();
+        actualizarCabeceraPanel(null);
         document.getElementById('display-header').innerHTML = '';
-         render();
+        render();
         renderTechPills();
         renderGroupMessages();
         cargandoTurno = false;
@@ -9653,7 +9645,12 @@
     }
 
     function changeDate() {
-        viewingDate = document.getElementById('global-date-select').value;
+        const selector = document.getElementById('global-date-select');
+        if (!selector.value) {
+            selector.value = viewingDate;
+            return;
+        }
+        viewingDate = selector.value;
         activeCodeFilter = '';
         updateViewActionsUI();
         listenToTurno(activeTurno);
@@ -9707,6 +9704,10 @@
             showToast('📡 SIN CONEXIÓN · MODO SOLO LECTURA: NO SE GUARDÓ NINGÚN CAMBIO');
             return true;
         }
+        if (cicloEscucha && !turnoListoParaEditar(currentTeam)) {
+            showToast('ESPERA A QUE CARGUE EL TURNO.');
+            return true;
+        }
         if (isShiftLockedForMe()) {
             alert("🔒 ESTE TURNO ESTÁ CERRADO. Solo quien cerró el turno o un super admin puede modificarlo.");
             return true;
@@ -9725,6 +9726,11 @@
     let cicloEscuchaSeq = 0;
     let timersGuardadoCache = {};   // <equipo> -> timeout de guardado en caché
     let pdEscriturasPendientes = 0; // escrituras de turno en vuelo (no cachear estado optimista)
+
+    function turnoListoParaEditar(team) {
+        const recibido = cicloEscucha?.equipos[team]?.recibido;
+        return !!(recibido?.aviones && recibido.techs && recibido.header);
+    }
 
     function cancelarGuardadoCachePendiente() {
         Object.keys(timersGuardadoCache).forEach(t => { clearTimeout(timersGuardadoCache[t]); });
@@ -9819,6 +9825,7 @@
         est.copia[campo] = pdClonar(valor);
         marcarEnlaceActivo();
         llegaTurno(team, campo, valor);
+        if (team === currentTeam) updateLockUI();
         pdProgramarGuardadoEquipo(team);
 
         if (!ciclo.listo) {
@@ -9838,8 +9845,8 @@
     }
     // Un turno = una suscripción por hoja. Con la vista de todos son varias, una
     // por equipo, y todas se escriben en el mismo mapa: así el resto de la app
-    // sigue leyendopoon lo mismo (turnoDatos[currentTeam]).
-    function listenToTurno(turno) {
+    // sigue leyendo el equipo elegido (turnoDatos[currentTeam]).
+    function listenToTurno(turno, copiasDelTurno) {
         if (!dataAttached) return; // sin acceso: no conectar nada
         cancelarListenersTurno();
         turnosRefs = {};
@@ -9872,14 +9879,13 @@
         // Resetear las variables de pantalla ANTES de suscribir los listeners:
         // si Firebase dispara el callback síncrono con el valor cacheado, no queremos
         // que el reset posterior lo sobrescriba y deje la lista vacía.
-        if (!vistaTodos) {
-            avionesData = [];
-            shiftTechs = [];
-            groupMessages = [];
-            shiftPlan = null;
-            const headerDisplay = document.getElementById('display-header');
-            if (headerDisplay) headerDisplay.innerHTML = '';
-        }
+        avionesData = [];
+        shiftTechs = [];
+        shiftPlan = null;
+        dbRefs = {};
+        actualizarCabeceraPanel(null);
+        if (vistaTodos) renderHeaderTodosInterno();
+        else renderCabeceraEquipo(currentTeam, {});
 
         // 1) Leer primero la caché local vigente (< 12 h) de cada equipo y pintarla
         //    sin bloquear. La clave incluye equipo/fecha/turno, así que en la vista
@@ -9889,11 +9895,13 @@
                 recibido: { aviones: false, techs: false, header: false },
                 copia: { aviones: [], techs: [], header: {} }
             };
-            const cache = pdCacheLeer(team, viewingDate, activeTurno);
+            const enMemoria = copiasDelTurno?.[team];
+            const cache = pdCacheDatosValidos(enMemoria) ? enMemoria : pdCacheLeer(team, viewingDate, activeTurno);
             if (cache && pdCacheDatosValidos(cache)) {
                 llegaTurno(team, 'aviones', cache.aviones, { desdeCache: true });
                 llegaTurno(team, 'techs', cache.techs, { desdeCache: true });
                 llegaTurno(team, 'header', cache.header, { desdeCache: true });
+                if (cache.plan) llegaTurno(team, 'plan', cache.plan, { desdeCache: true });
             }
         });
 
@@ -9907,7 +9915,7 @@
                 plan: ref(db, `${path}/plan`)
             };
             turnosRefs[team] = refs;
-            if (!turnoDatos[team]) turnoDatos[team] = { aviones: [], techs: [], header: {}, plan: null };
+            if (!turnoDatos[team]) turnoDatos[team] = { aviones: [], techs: [], header: null, plan: null };
             const idCiclo = miCiclo.id;
             unsubAviones.push(onValue(refs.aviones, (snapshot) => {
                 const viejo = (turnoDatos[team] || {}).aviones || [];
@@ -9931,12 +9939,8 @@
             }, readErr));
         });
 
-        // Las referencias de escritura siguen siendo las del equipo que se está
-        // editando. En la vista de todos no se escribe nada (checkLock lo impide),
-        // pero tienen que existir para que no reviente nada al pedir la cabecera.
+        // Las referencias de escritura siguen siendo las del equipo del panel.
         if (vistaTodos) {
-            // Viendo todos, "vaciar" dejaría las variables de escritura sin equipo:
-            // se atan al equipo elegido para que el siguiente guardado vaya a él.
             ligarEquipo(currentTeam);
         } else {
             dbRefs = turnosRefs[currentTeam] || {};
@@ -9947,42 +9951,34 @@
         renderGroupMessages();
         updateTechFilterDropdown();
         actualizarTiraEquipos();
+        updateLockUI();
         updateRolSyncButton();
         updateTopBarTheme();
         pdAuthRecordarContexto();
     }
-    // Llega un dato de uno de los turnos. En la vista de un equipo, el de pantalla
-    // se copia tal cual a las variables de siempre (ahí viven todas las escrituras);
-    // en la vista de todos solo se guarda en el mapa, que es de donde se pinta.
+    // Cada equipo actualiza su programación; solo el elegido actualiza el panel.
     function llegaTurno(team, campo, valor, opciones) {
         const desdeCache = !!(opciones && opciones.desdeCache);
-        if (!turnoDatos[team]) turnoDatos[team] = { aviones: [], techs: [], header: {}, plan: null };
+        if (!turnoDatos[team]) turnoDatos[team] = { aviones: [], techs: [], header: null, plan: null };
         turnoDatos[team][campo] = (campo === 'techs') ? normalizeTechs(valor) : valor;
-        const enPantalla = (team === currentTeam && !vistaTodos);
-        const enPantallaTodos = (team === currentTeam && vistaTodos);
-        if (enPantalla || enPantallaTodos) {
+        if (campo === 'header') {
+            aplicarHeaderEquipo(team, valor ?? null, desdeCache);
+            return;
+        }
+        if (team === currentTeam) {
             if (campo === 'aviones') {
                 avionesData = valor || [];
             } else if (campo === 'techs') {
                 shiftTechs = normalizeTechs(valor || []);
                 // Actualizar códigos de rol desde el rol del día (sin bloquear la UI)
                 actualizarCodigosRolEnTurno();
+                if (vistaTodos) renderTechPills();
             } else if (campo === 'plan') {
                 shiftPlan = valor || null;
                 if (plannerModalAbierto) plannerRender();
                 return;   // el plan no cambia la programación: no hay que re-render
-            } else {
-                aplicarHeaderEquipo(team, valor || {}, desdeCache);
-                return;
             }
             if (plannerModalAbierto) plannerRender();
-        }
-        if (campo === 'header') {
-            // el turno abierto/cerrado de CADA equipo, para la tira
-            actualizarTiraEquipos();
-            if (vistaTodos) renderHeaderTodos();
-            hideSplash();   // primeros datos recibidos: fin de la pantalla de carga
-            return;
         }
         if (vistaTodos) {
             // en la vista de todos la cabecera (aviones y pendientes totales) se
@@ -10026,39 +10022,57 @@
             });
         }, 50);
     }
-    // La cabecera del turno de un equipo (nombre, fecha, estado, cierre). En la
-    // vista de todos se llama para cada equipo, pero solo se pinta la del que
-    // está en pantalla.
-    function aplicarHeaderEquipo(team, data, desdeCache) {
-        if (vistaTodos) {
-            // el header del equipo que se está gestionando en el panel importa
-            // para saber si el turno está cerrado y mostrar el botón de reabrir
-            if (team === currentTeam) {
-                shiftState.estado = (data || {}).estado || 'abierto';
-                shiftState.cerradoPor = (data || {}).cerradoPor || '';
-                actividadGrupoTitulo = (data || {}).actividadTitulo || actividadGrupoTitulo;
-                updateLockUI();
-            }
-            hideSplash(); return;
+    function actualizarCabeceraPanel(cabecera) {
+        const ruta = currentTeam ? getBasePathDe(currentTeam) : '';
+        const cambioContexto = ruta !== rutaCabeceraPanel;
+        if (cambioContexto) {
+            cancelarEdicionTL();
+            rutaCabeceraPanel = ruta;
         }
-        // Pintar desde caché no publica el índice de tareas (eso solo se hace con datos frescos).
-        if (!desdeCache) seguroCompartidas(publicarIndiceTareas);
+        const data = cabecera || {};
         shiftState.estado = data.estado || 'abierto';
         shiftState.cerradoPor = data.cerradoPor || '';
         actividadGrupoTitulo = data.actividadTitulo || '⭐ ACTIVIDADES EXTRA';
-        groupMessages = data.mensajes || [];
+        groupMessages = Object.values(data.mensajes || {}).filter(Boolean);
 
         shiftJefe = data.jefe || '';
-        if (document.activeElement.id !== 'in-jefe') document.getElementById('in-jefe').value = shiftJefe;
-        updateTlSuggestions();
+        const input = document.getElementById('in-jefe');
+        input.disabled = !cabecera;
+        input.placeholder = cabecera ? 'NOMBRE DEL TEAM LEADER' : 'Cargando…';
+        if (cambioContexto || !tlEditando || document.activeElement !== input) input.value = shiftJefe;
+        updateTlSuggestions(cambioContexto);
+    }
 
+    function aplicarHeaderEquipo(team, data, desdeCache) {
+        if (vistaTodos) {
+            actualizarTiraEquipos();
+            renderHeaderTodos();
+        }
+        if (team !== currentTeam) {
+            if (vistaTodos && equiposEnPantalla().includes(team)) render();
+            return;
+        }
+        actualizarCabeceraPanel(data);
+        if (!vistaTodos) {
+            // Mostrar una copia local o repintar la vista no publica el índice.
+            if (!desdeCache && data) seguroCompartidas(publicarIndiceTareas);
+            renderCabeceraEquipo(team, data || {});
+        }
+        updateLockUI();
+        render();
+        renderGroupMessages();
+        if (data) hideSplash();
+    }
+
+    function renderCabeceraEquipo(team, data) {
         // Reconstituimos de forma segura la zona horaria dividiendo el string para que se renderice localmente sin desplazarse por defecto al UTC
         const partesFecha = viewingDate.split('-');
         const displayDateObj = new Date(partesFecha[0], partesFecha[1] - 1, partesFecha[2]);
         let fechaDisplay = displayDateObj.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase().replace(/\sDE\s(\d{4})$/, ' DEL $1');
         const fechaCorta = `${partesFecha[2]}/${partesFecha[1]}/${partesFecha[0].slice(2)}`;
 
-        const turnoInfo = `<span class="header-main"><span class="header-turno">${activeTurno.toUpperCase()}</span><span class="header-divider">|</span><span class="header-date">${fechaDisplay}</span></span>`;
+        const turnoEquipo = `${activeTurno} · ${equipoNombre(team)}`.toUpperCase();
+        const turnoInfo = `<span class="header-main"><span class="header-turno">${escapeHtml(turnoEquipo)}</span><span class="header-divider">|</span><span class="header-date">${fechaDisplay}</span></span>`;
         const jefeInfo = data.jefe ? `TL · ${escapeHtml(data.jefe)}` : '';
         const lockInfo = shiftState.estado === 'cerrado' ? `<span class="header-lock no-print">🔒 TURNO CERRADO POR ${escapeHtml(shiftState.cerradoPor.toUpperCase())}</span>` : '';
 
@@ -10068,11 +10082,6 @@
             ${lockInfo}
         `;
         document.title = `${equipoNombre(team)} · ${activeTurno} - ${fechaCorta}`;
-
-         updateLockUI();
-        render();
-        renderGroupMessages();
-        hideSplash(); // primeros datos recibidos: fin de la pantalla de carga
     }
 
     // Lo que se pinta. Con un equipo, su programación de siempre. En la vista de
@@ -10946,6 +10955,10 @@
 
         const turnoCerrado = shiftState.estado === 'cerrado';
         const canReopen = turnoCerrado && (shiftState.cerradoPor === myEmail || esSuper());
+        const esperandoTurno = !!cicloEscucha && !turnoListoParaEditar(currentTeam);
+        if (cicloEscucha) document.getElementById('in-jefe').disabled = esperandoTurno;
+        if (btnOpen) btnOpen.disabled = esperandoTurno;
+        if (btnClose) btnClose.disabled = esperandoTurno;
 
         if (turnoCerrado) {
             if (leaderGrid) leaderGrid.style.display = 'none';
@@ -10988,15 +11001,17 @@
     function toggleLockShift() {
         if (!puedeLiderar()) return showConfirm('ABRIR O CERRAR EL TURNO ES DEL TEAM LEADER.', null);
         if (sinEnlaceReal()) { checkLock(); return; } // sin red: solo lectura, con aviso
+        if (cicloEscucha && !turnoListoParaEditar(currentTeam)) return;
+        const header = dbRefs.header;
         if (shiftState.estado === 'cerrado') {
             if (shiftState.cerradoPor === myEmail || esSuper()) {
                 showConfirm("¿ABRIR TURNO? Otros líderes y técnicos podrán editar.", () => {
-                    dbUpd(ref(db, `${getBasePath()}/header`), { estado: 'abierto', cerradoPor: '' }, 'ABRIR TURNO');
+                    if (dbRefs.header === header) dbUpd(header, { estado: 'abierto', cerradoPor: '' }, 'ABRIR TURNO');
                 });
             }
         } else {
             showConfirm("¿CERRAR TURNO? Nadie más podrá hacer cambios para este día, y los técnicos no podrán completar tareas, hasta que el Team Leader que cierre este turno lo vuelva a abrir.", () => {
-                dbUpd(ref(db, `${getBasePath()}/header`), { estado: 'cerrado', cerradoPor: myEmail }, 'CERRAR TURNO');
+                if (dbRefs.header === header) dbUpd(header, { estado: 'cerrado', cerradoPor: myEmail }, 'CERRAR TURNO');
             });
         }
     }
@@ -11116,14 +11131,14 @@
     // Sugerencias del campo TEAM LEADER: los miembros del equipo que se está viendo, con
     // los que ya tienen rol TL primero, y el TL que ya tiene el turno. Cambia de equipo
     // (o llegan los usuarios) y se vuelve a armar.
-    function updateTlSuggestions() {
+    function updateTlSuggestions(forzar = false) {
         const datalist = document.getElementById('tl-sugerencias');
         if (!datalist) return;
         // Mismo comportamiento que el campo de técnicos: la lista NO se rearma mientras se
         // está escribiendo. Vaciar y volver a construir un <datalist> con el input enfocado
         // hace que el navegador cierre el desplegable de sugerencias al instante (por eso
         // aquí no aparecían y en "ESCRIBE PARA BUSCAR" sí).
-        if (document.activeElement && document.activeElement.id === 'in-jefe') return;
+        if (!forzar && document.activeElement?.id === 'in-jefe') return;
         const team = currentTeam || EQUIPO_DEFECTO;
         // orden: primero el TL que ya tiene el turno, luego los miembros que pueden
         // liderar (TL y admin) y despues los demas. Se pregunta por la CAPACIDAD, asi
@@ -11156,23 +11171,35 @@
     // escritura rearmaba el <datalist> (ver updateTlSuggestions) y cerraba las sugerencias.
     // Ahora se escribe un instante después de dejar de teclear, y de inmediato al salir del
     // campo o al presionar Enter.
+    let rutaCabeceraPanel = '';
+    let tlEditando = false;
     let headerTlTimer = null;
-    function escribirHeader() {
-        if (checkLock()) return;
-        // el trim evita que un turno quede guardado con un TL de puros espacios
-        const jefe = document.getElementById('in-jefe').value.trim().toUpperCase();
-        dbSet(dbRefs.header, { turno: activeTurno, jefe: jefe, estado: shiftState.estado, cerradoPor: shiftState.cerradoPor, actividadTitulo: actividadGrupoTitulo, mensajes: groupMessages }, 'GUARDAR TL');
-    }
-    function updateHeader() {
-        if (checkLock()) return;
-        // el nombre se refleja al instante en memoria (lo usa la cabecera y el turno)
-        shiftJefe = document.getElementById('in-jefe').value.trim().toUpperCase();
-        clearTimeout(headerTlTimer);
-        headerTlTimer = setTimeout(() => { headerTlTimer = null; escribirHeader(); }, 600);
-    }
-    function commitHeader() {
+    let cambioTLPendiente = null;
+    function cancelarEdicionTL() {
         clearTimeout(headerTlTimer);
         headerTlTimer = null;
+        cambioTLPendiente = null;
+        tlEditando = false;
+    }
+    function escribirHeader() {
+        clearTimeout(headerTlTimer);
+        headerTlTimer = null;
+        const cambio = cambioTLPendiente;
+        cambioTLPendiente = null;
+        if (!cambio || cambio.ruta !== getBasePath() || !puedeLiderar() || checkLock()) return;
+        dbUpd(cambio.ref, { turno: cambio.turno, jefe: cambio.jefe }, 'GUARDAR TL').catch(() => {});
+    }
+    function updateHeader() {
+        if (document.getElementById('in-jefe').disabled || !dbRefs.header || !puedeLiderar() || checkLock()) return;
+        // el nombre se refleja al instante en memoria (lo usa la cabecera y el turno)
+        shiftJefe = document.getElementById('in-jefe').value.trim().toUpperCase();
+        tlEditando = true;
+        cambioTLPendiente = { ruta: getBasePath(), ref: dbRefs.header, turno: activeTurno, jefe: shiftJefe };
+        clearTimeout(headerTlTimer);
+        headerTlTimer = setTimeout(escribirHeader, 600);
+    }
+    function commitHeader() {
+        tlEditando = false;
         escribirHeader();
     }
 
@@ -11726,6 +11753,7 @@
         const gruposEquipo = (configGruposPorEquipo[sanitizeTeamId(team)] || []).map(g => String(g).trim().toUpperCase()).filter(Boolean);
         try {
             const all = await fetchRolSheetAllTechs(monthKey);
+            if (team !== currentTeam || monthKey !== getCurrentMonthKey()) return;
             equipoSheetTechs = all.filter(t => {
                 const g = String(t.grupo || '').trim().toUpperCase();
                 return gruposEquipo.some(ge => ge === g);
@@ -17997,8 +18025,9 @@ async function showTechDetailsFromPanel(techName) {
         const topEl = document.getElementById('group-messages-top');
         const bottomEl = document.getElementById('group-messages-bottom');
         if (!topEl) return;
-        topEl.innerHTML = groupMessages.map((m, i) => m.posicion === 'abajo' ? '' : groupMessageHTML(m, i)).join('');
-        bottomEl.innerHTML = groupMessages.map((m, i) => m.posicion === 'abajo' ? groupMessageHTML(m, i) : '').join('');
+        const mensajes = !vistaTodos || equipoFiltradoTodos === currentTeam ? groupMessages : [];
+        topEl.innerHTML = mensajes.map((m, i) => m.posicion === 'abajo' ? '' : groupMessageHTML(m, i)).join('');
+        bottomEl.innerHTML = mensajes.map((m, i) => m.posicion === 'abajo' ? groupMessageHTML(m, i) : '').join('');
     }
 
     function groupMessageHTML(m, index) {
@@ -19214,6 +19243,7 @@ function openEditGroupTechs(groupTitle) {
         const input = document.getElementById('global-search-input');
         const query = input.value.trim();
         if (query.length < 1) return;
+        const equipo = currentTeam;
 
         const resultsDiv = document.getElementById('search-results');
         const btnClear = document.getElementById('btn-clear-search');
@@ -19225,6 +19255,7 @@ function openEditGroupTechs(groupTitle) {
             let data;
             if (forceRefresh || !searchCache) {
                 const snap = await get(ref(db, datosPath() + '/historial'));
+                if (vistaTodos || equipo !== currentTeam || input.value.trim() !== query) return;
                 data = flattenHistorialForSearch(snap.val());
                 searchCache = data;
             } else {
@@ -19373,6 +19404,7 @@ function openEditGroupTechs(groupTitle) {
             html += '</div></div>';
             resultsDiv.innerHTML = html;
         } catch (e) {
+            if (vistaTodos || equipo !== currentTeam || input.value.trim() !== query) return;
             resultsDiv.innerHTML = '<div id="search-no-results">❌ ERROR: ' + escapeHtml(e.message) + '</div>';
         }
     }
