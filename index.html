@@ -1839,12 +1839,55 @@
             #wp-asignar-modal .modal-content { width: 97% !important; max-height: 94vh; }
         }
 
-        /* Ultra-Comprimido para Imprimir en una sola hoja carta 216x279mm */
+        /* La composición se mide con los mismos estilos en pantalla y al imprimir. */
+        .print-job { display: none; }
+        .print-job.print-medir {
+            display: block; position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none;
+        }
+        .print-layout {
+            display: flow-root; box-sizing: border-box; width: 184mm;
+            font: 14px / 1.15 Arial, sans-serif; color: var(--text-main); overflow-wrap: anywhere;
+        }
+        .print-layout .main-header-wrapper {
+            display: flex; flex-direction: row !important; align-items: center; justify-content: center;
+            position: relative; min-height: 36px; padding: 6px 0 8px !important; margin: 0 0 8px;
+            gap: 0 !important; overflow: visible !important;
+        }
+        .print-layout .logo-container { position: absolute !important; left: 0 !important; top: 50% !important; transform: translateY(-50%) !important; }
+        .print-layout .logo-container img { height: 28px !important; width: auto !important; }
+        .print-layout .document-header { font-size: 1.1em; padding: 0 85px !important; line-height: 1.15; }
+        .print-layout .header-team-lead { font-size: 1em; }
+        .print-layout .avion-section { margin: 0 0 .65em; box-shadow: none; }
+        .print-layout .avion-title { padding: .42em .7em !important; gap: .4em !important; flex-direction: row !important; text-align: left !important; }
+        .print-layout .avion-info-main {
+            flex-direction: row !important; flex-wrap: wrap !important; align-items: baseline !important;
+            justify-content: flex-start !important; gap: 4px 6px !important; min-width: 0 !important;
+        }
+        .print-layout .avion-info-main > .avion-reg { flex: 0 1 auto !important; min-width: 0; }
+        .print-layout .avion-info-main > :is(.avion-pos, .avion-times) { flex: 0 0 auto !important; white-space: nowrap; font-size: .8em; padding: 2px 6px; }
+        .print-layout .avion-info-main > .avion-comment { min-width: 0; white-space: normal !important; }
+        .print-layout .task-container { padding-left: 0 !important; }
+        .print-layout .task-item { display: flex; padding: .28em .5em !important; position: static !important; border-bottom: 1px solid var(--border); }
+        .print-layout .task-main { flex-direction: row !important; align-items: center !important; }
+        .print-layout .task-info { min-width: 0; }
+        .print-layout .task-desc { font-size: 1em; }
+        .print-layout :is(.task-techs, .task-comment) { font-size: .8em; margin-top: .15em; }
+        .print-layout .atencion-badge { padding: 1px 4px; font-size: .75em; }
+        .print-job.print-preview { display: block; overflow: auto; }
+        .print-hoja { position: relative; overflow: hidden; }
+        .print-hoja .print-layout { position: absolute; inset: 0 auto auto 0; transform-origin: top left; }
+        @media screen {
+            .print-preview .print-hoja { margin: 12px auto; background: white; box-shadow: 0 2px 12px #0002; }
+        }
         @media print {
             @page { size: 216mm 279mm; margin: 1.2cm; } 
             body .no-print { display: none !important; }
             body { padding: 0 !important; background-color: var(--surface); font-size: var(--print-font-size); line-height: 1.15; }
             .container { padding: 0 3px 0 0 !important; box-shadow: none; max-width: 100%; }
+            body:has(> .print-job) > :not(.print-job) { display: none !important; }
+            .print-job { display: block; overflow: visible !important; }
+            .print-hoja { break-inside: avoid; }
+            .print-hoja + .print-hoja { break-before: page; }
             
             .main-header-wrapper { flex-direction: row !important; text-align: center !important; gap: normal !important; padding: 6px 0 8px 0 !important; margin-bottom: 8px; min-height: 36px; background: var(--header-line) no-repeat bottom / 100% var(--header-line-height) !important; overflow: visible !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             .main-header-wrapper::after { display: none !important; }
@@ -12568,8 +12611,7 @@ async function showTechDetailsFromPanel(techName) {
     }
 
     // P2 FIX: Render optimizado con DocumentFragment - antes repintaba toda la casa por 1 clavo
-    function render() {
-        const container = document.getElementById('aviones-container');
+    function render(container = document.getElementById('aviones-container'), modo = currentViewMode) {
         if (!container) return;
         // Conservar el scroll de la línea de tiempo mientras se re-pinta.
         const scGantt = document.getElementById('gantt-scroll');
@@ -12579,7 +12621,7 @@ async function showTechDetailsFromPanel(techName) {
         // La línea de tiempo reemplaza la lista: misma fuente de datos, otra
         // geometría. En vista de todos se dibujan TODOS los equipos juntos,
         // con etiqueta `_equipo` en cada fila.
-        if (currentViewMode === 'timeline') {
+        if (modo === 'timeline') {
             try { renderGantt(container, scrollGanttPrevio); } catch (e) {
                 console.error('gantt', e);
                 container.innerHTML = '<div class="planner-vacio">NO SE PUDO DIBUJAR LA LÍNEA DE TIEMPO.<br>VUELVE A LA VISTA ✈️ AVIÓN.</div>';
@@ -12589,7 +12631,7 @@ async function showTechDetailsFromPanel(techName) {
         try {
             const fragment = document.createDocumentFragment();
             let displayData = JSON.parse(JSON.stringify(listaAMostrar(equiposVisibles)));
-            const allowOrder = puedePlanificar() && shiftState.estado !== 'cerrado' && !vistaTodos && (currentViewMode === 'default' || currentViewMode === 'tech' || currentViewMode === 'tech-group') && !currentTechFilter;
+            const allowOrder = puedePlanificar() && shiftState.estado !== 'cerrado' && !vistaTodos && (modo === 'default' || modo === 'tech' || modo === 'tech-group') && !currentTechFilter;
 
             if (currentTechFilter) {
                 displayData.forEach(avion => {
@@ -12605,7 +12647,7 @@ async function showTechDetailsFromPanel(techName) {
                 return avion.tareas.every(t => t.done);
             }
 
-            if (currentViewMode === 'time') {
+            if (modo === 'time') {
                 displayData.sort((a, b) => {
                     if (!a.start && !b.start) return 0;
                     if (!a.start) return 1;
@@ -12622,12 +12664,12 @@ async function showTechDetailsFromPanel(techName) {
                 return 0;
             });
 
-            if (currentViewMode === 'tech') {
+            if (modo === 'tech') {
                 renderGroupedByTech(displayData, container, allowOrder);
                 return;
             }
 
-            if (currentViewMode === 'tech-group') {
+            if (modo === 'tech-group') {
                 renderGroupedByExactTechs(displayData, container, allowOrder);
                 return;
             }
