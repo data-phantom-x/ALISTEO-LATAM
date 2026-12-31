@@ -1,31 +1,38 @@
 // ─── SERVICE WORKER — Programación Diaria ────────────────────────────────────
-// La app es un solo archivo (index.html) que se actualiza muy seguido, así que
-// la regla es: NUNCA servir una versión vieja de la app. Solo se cachean recursos
-// que no cambian (iconos, manifiesto) y se cachea "por respaldo" el HTML.
+// Se usa la versión en red si responde rápido; una red lenta no bloquea
+// el arranque si quedó una copia de la interfaz en este dispositivo.
 // Los datos de Firebase (turnos, PD, tareas) NUNCA pasan por este caché: la
 // programación offline vive en pd_cache:* (localStorage) con su TTL de 12 h.
 //
 // Al publicar una versión nueva hay que subir el número de VERSION: eso borra
 // los cachés viejos y fuerza a los clientes a tomar los recursos nuevos.
 
-const VERSION = 'pd-v11';
-const CACHE_APP = `${VERSION}-app`;
-const CACHE_VENDOR = `${VERSION}-vendor`;
+const VERSION = '2.0-offline.1';
+const ESPERA_HTML_MS = 650;
+const CACHE_PREFIX = `alisteo:${self.registration.scope}:`;
+const CACHE_APP = `${CACHE_PREFIX}${VERSION}-app`;
+const CACHE_VENDOR = `${CACHE_PREFIX}${VERSION}-vendor`;
 
 // Recursos propios del proyecto. Se cachean primero y se revalidan por detrás.
 const PRECACHE = [
-  './',
-  './manifest.json',
+  './index.html',
+  './manifest.json?v=20261020',
   './icons/icon-192.png?v=20261020',
   './icons/icon-512.png?v=20261020',
   './icons/icon-maskable-512.png?v=20261020',
   './icons/apple-touch-icon.png?v=20261020',
   './icons/favicon-20261020.png',
-  './icons/share-ios.png?v=20261020',
+  './icons/share-ios.png',
   './favicon-20261020.ico',
   './icons/alisteo-logo.svg',
   './latam-airlines-logo.svg',
 ];
+
+// Mismos módulos que se importan en index.html. Guardarlos al instalar permite
+// reabrir la app aunque la primera visita aún no estuviera controlada por el SW.
+const SDK = ['app', 'database', 'auth'].map(
+  modulo => `https://www.gstatic.com/firebasejs/12.13.0/firebase-${modulo}.js`
+);
 
 // Todo lo que toca Firebase/Google NO se cachea ni se intercepta: son peticiones
 // de datos en vivo y una respuesta cacheada sería un turno falso.
@@ -38,20 +45,23 @@ const NUNCA_CACHEAR = [
   'securetoken.googleapis.com',
   'googleapis.com',
   'oauth2.googleapis.com',
-  'www.googleapis.com',
 ];
+
+async function guardarRecursos(nombre, urls) {
+  const cache = await caches.open(nombre);
+  await Promise.all(urls.map(url => cache.add(new Request(url, { cache: 'reload' })).catch(err => {
+    console.warn('[sw] no se pudo cachear', url, err);
+  })));
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_APP)
-      // addAll es atómico: si un ícono falla, no se cachea ninguno. Se prefiere
-      // cachear uno por uno para que un ícono faltante no tumbe la instalación.
-      .then((cache) => Promise.all(
-        PRECACHE.map((url) => cache.add(url).catch((err) => {
-          console.warn('[sw] no se pudo cachear', url, err);
-        }))
-      ))
-      .then(() => self.skipWaiting())
+    Promise.all([
+      // Si no se puede completar el arranque offline, conservar el worker anterior.
+      caches.open(CACHE_APP).then(cache => cache.add(new Request('./index.html', { cache: 'reload' }))),
+      caches.open(CACHE_VENDOR).then(cache => cache.addAll(SDK.map(url => new Request(url, { cache: 'reload' })))),
+      guardarRecursos(CACHE_APP, PRECACHE.slice(1))
+    ]).then(() => self.skipWaiting())
   );
 });
 
@@ -59,7 +69,8 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(
-        keys.filter((k) => k !== CACHE_APP && k !== CACHE_VENDOR).map((k) => caches.delete(k))
+        keys.filter(k => k.startsWith(CACHE_PREFIX) && k !== CACHE_APP && k !== CACHE_VENDOR)
+          .map(k => caches.delete(k))
       ))
       .then(() => self.clients.claim())
   );
@@ -74,40 +85,35 @@ function esDeFirebase(url) {
   return NUNCA_CACHEAR.some((h) => url.hostname === h || url.hostname.endsWith('.' + h));
 }
 
-// El HTML (index.html) SIEMPRE desde la red. Si no hay red, se sirve el último
-// guardado, que es preferible a una pantalla en blanco.
-//
-// `revalidar`_addressa la segunda capa de caché, la del navegador. GitHub Pages
-// manda 'cache-control: max-age=600', así que un icono recién subido puede seguir
-// saliendo el viejo hasta 10 minutos solo porque el navegador no pregunta. Con
-// {cache:'no-cache'} se le pregunta siempre: si el archivo no cambió el servidor
-// responde 304 y no se descarga nada, y si cambió llega el nuevo. Gracias a esto
-// los iconos ya no dependen de que se suba el número de VERSION a mano.
-async function redPrimero(request, revalidar) {
-    const cache = await caches.open(CACHE_APP);
-    try {
-        const respuesta = await fetch(request, revalidar ? { cache: 'no-cache' } : undefined);
-        if (respuesta && respuesta.ok) cache.put(request, respuesta.clone());
-        return respuesta;
-    } catch (err) {
-        const guardada = await cache.match(request)
-            || (request.mode === 'navigate' ? await cache.match('./index.html') : null);
-        if (guardada) return guardada;
-        throw err;
-    }
+// La red sigue actualizando la copia en segundo plano si el usuario arrancó
+// con el respaldo. Sin respaldo se espera la red en lugar de inventar una app.
+function abrirApp(event, forzada) {
+    const cache = caches.open(CACHE_APP);
+    const descarga = fetch(event.request, { cache: 'no-cache' });
+    event.waitUntil(descarga.then(respuesta => {
+        if (!respuesta.ok) return;
+        const copia = respuesta.clone();
+        return cache.then(c => c.put('./index.html', copia));
+    }).catch(() => {}));
+    return cache.then(c => c.match('./index.html')).then(guardada => {
+        if (!guardada) return descarga;
+        return new Promise(resolve => {
+            const plazo = setTimeout(() => resolve(guardada), forzada ? 2000 : ESPERA_HTML_MS);
+            const listo = respuesta => { clearTimeout(plazo); resolve(respuesta); };
+            descarga.then(respuesta => listo(respuesta.ok ? respuesta : guardada), () => listo(guardada));
+        });
+    }, () => descarga);
 }
 
-// CDNs de terceros (SDK de Firebase, SheetJS, fuentes, logos de LATAM): sus URLs
-// llevan versión, así que un archivo con el mismo nombre NUNCA cambia de
-// contenido. Servicios de caché de golpe, y si se revalida en segundo plano mejor.
-async function cachePrimeroRevalidando(request, nombreCache) {
-    const cache = await caches.open(nombreCache);
+// Activos de interfaz y SDK versionado; no incluye datos de usuarios.
+async function recursoCachePrimero(event, nombre) {
+    const request = event.request;
+    const cache = await caches.open(nombre);
     const guardada = await cache.match(request);
-    const desdeRed = fetch(request, { cache: 'no-cache' }).then((respuesta) => {
-        if (respuesta && respuesta.ok) cache.put(request, respuesta.clone());
-        return respuesta;
-    }).catch(() => null);
-    return guardada || desdeRed;
+    if (guardada) return guardada;
+    const respuesta = await fetch(request);
+    if (respuesta.ok) event.waitUntil(cache.put(request, respuesta.clone()).catch(() => {}));
+    return respuesta;
 }
 
 self.addEventListener('fetch', (event) => {
@@ -122,25 +128,22 @@ self.addEventListener('fetch', (event) => {
   if (esDeFirebase(url)) return;
 
   // Navegación = abrir la app.
-  if (request.mode === 'navigate') {
-    event.respondWith(redPrimero(request, true));
+  const alcance = new URL(self.registration.scope);
+  if (request.mode === 'navigate' && url.origin === alcance.origin
+      && (url.pathname === alcance.pathname || url.pathname === alcance.pathname + 'index.html')) {
+    event.respondWith(abrirApp(event, url.searchParams.has('_v')));
     return;
   }
 
-  // Manifiesto, iconos y logos SVG propios: van por la red, pero se les pide al servidor que
-  // confirme (no-cache) para que un icono nuevo se vea en la PRIMERA visita y no
-  //dependa de subir el VERSION. Son unos 34 KB, nada comparado con los 621 KB del
-  // HTML que ya se descargan siempre.
+  // Manifiesto, iconos y logos propios: no bloquear el arranque si la red es lenta.
   const esPropio = url.origin === self.location.origin
     && (url.pathname.endsWith('/manifest.json') || url.pathname.includes('/icons/') || url.pathname.endsWith('/favicon-20261020.ico') || url.pathname.endsWith('.svg'));
   if (esPropio) {
-    event.respondWith(redPrimero(request, true));
+    event.respondWith(recursoCachePrimero(event, CACHE_APP));
     return;
   }
 
-  // CDN de terceros (SDK de Firebase, SheetJS, fuentes, logos): sirven de
-  // respaldo y se refrescan solos en segundo plano.
-  if (url.origin !== self.location.origin) {
-    event.respondWith(cachePrimeroRevalidando(request, CACHE_VENDOR));
+  if (request.destination === 'script' && SDK.includes(url.href)) {
+    event.respondWith(recursoCachePrimero(event, CACHE_VENDOR));
   }
 });
